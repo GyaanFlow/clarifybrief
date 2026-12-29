@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from clarify.models import AiPoint, Category, Label, Question, Span
 from clarify.questions import merge, questions_for, repeated_in
@@ -457,3 +459,54 @@ def test_a_point_goes_under_the_subject_it_really_answers(message, category, sta
     assert point.category == expected
     if category == "budget" and expected == "other":
         assert "budget" in {p.category for p in missing_points([point], message)}
+
+
+@pytest.mark.parametrize("text", [
+    "Budget is 100000-150000 rupees", "budget 25000 30000", "20.03.2027 10:00", "1080 1920 1200 628", "Rs.100000-150000", "Budget: 65999-72499 INR",
+    "₹1,00,000 - ₹1,50,000", "between 2027-03-20 and 2027-04-25", "from 20/03/2027 - 25/04/2027", "100000 – 150000", "Years 2024 2025 2026",
+    "Sizes 10 20 30 40 50 60", "1000000 - 2000000", "Budget 100000-150000 रुपये", "12:00 13:00 14:30 15:45 16:00", "500000/- to 600000/-", "$10000-$15000",
+])  # fmt: skip
+def test_amounts_dates_and_sizes_are_never_hidden(text):
+    assert mask_contacts(text) == text
+
+
+@pytest.mark.parametrize("phone", [
+    "9876543210", "98765 43210", "98765-43210", "+91 98765 43210", "+919876543210", "09876543210", "(555) 123-4567", "555-123-4567", "+44 20 7946 0958",
+    "020 7946 0958", "+1 (415) 555-2671", "0113 496 0000", "555.123.4567", "91-9876543210", "+971 50 123 4567", "06 12 34 56 78", "+49 30 901820",
+])  # fmt: skip
+@pytest.mark.parametrize("around", ["Call {} today", "{}", "Rs 50000 {}", "Budget 100000-150000 rupees, phone: {}.", "by 20.03.2027 {}", "Budget? Call {} Rs 500"])
+def test_phone_numbers_stay_hidden(phone, around):
+    masked = mask_contacts(around.format(phone))
+    assert masked == around.format("•" * len(phone))
+
+
+def test_a_quote_with_hidden_words_is_never_confirmed():
+    text = "Send enquiries to shop@example.com please"
+    checked = check_points(mask_contacts(text), [AiPoint(category="features", kind="detail", statement="Enquiries go to ••••••••••••••••", quote="Send enquiries to ••••••••••••••••")], original=text)
+    [p] = checked.points
+    assert p.label == Label.unclear and "phone number or an email" in p.reason
+    assert p.statement == "Enquiries go to shop@example.com" and p.quote == "Send enquiries to shop@example.com"
+
+
+@pytest.mark.parametrize("when,why", [
+    ("31 February", "does not exist"), ("February 30th", "does not exist"), ("29 February 2027", "does not exist"), ("31/04/2027", "does not exist"),
+    ("2027-13-05", "does not exist"), ("31 अप्रैल", "does not exist"), ("20 March 2024", "in the past"), ("March 2024", "in the past"),
+    ("15/08/2026", "in the past"), ("2026-12-01", "in the past"), ("1 January, 2026", "in the past"),
+    ("29 February", None), ("29 February 2028", None), ("20 March", None), ("20 March 2027", None), ("March 2027", None), ("March 20, 2027", None),
+    ("29 December 2026", None), ("28 December 2026", None), ("first week of May", None), ("1 June 10 am", None), ("25/12/2027", None), ("20 March tak", None),
+])  # fmt: skip
+def test_impossible_and_past_dates_are_unclear(when, why, monkeypatch):
+    monkeypatch.setattr("clarify.rules.today", lambda: date(2026, 12, 29))
+    p = label(f"We need it live by {when}.", "deadline", f"Deadline: by {when}", f"live by {when}")
+    assert (why in (p.reason or "")) if why else p.label == Label.confirmed, p.reason
+
+
+def test_a_bullet_that_the_client_typed_is_not_a_hidden_word():
+    text = "• Menu page\n• Gallery"
+    [p] = check_points(mask_contacts(text), [AiPoint(category="pages", kind="deliverable", statement="Menu page", quote="• Menu page")], original=text).points
+    assert p.label == Label.confirmed
+
+
+def test_a_word_repeated_very_often_does_not_break_a_point():
+    p = label("menu " * 900, "pages", "Menu page", "menu", "deliverable")
+    assert len(p.spans) == 50

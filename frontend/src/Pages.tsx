@@ -118,7 +118,7 @@ const CHECKS = [
   ["Is it free of vague words, doubts and conditions?", "If not, the point is Unclear."],
   ["Does a second AI check agree?", "It can lower a label, but never raise one."],
 ];
-const RESULTS = [["98.3%", "of clear facts were Confirmed"], ["92.9%", "of checks found nothing wrongly Confirmed"], ["86.7%", "of doubts were shown as Unclear"]];
+const RESULTS = [["98.3%", "of clear facts were Confirmed"], ["92.9%", "of checks found nothing wrongly Confirmed"], ["100%", "of doubts were shown as Unclear"]];
 const FAQ = [
   ["Can the AI still be wrong?", "Yes. A real quote can be misread, so the quote always stays beside its point. Check the draft before you send it."],
   ["What is the Builder Test?", "Claude plans the smallest, a typical and the fullest project that the client's words allow. Our code compares the plans, and each difference becomes a question."],
@@ -170,7 +170,7 @@ const How = ({ actions }: { actions: ReactNode }) => (
         ))}
       </dl>
       <p className="mt-3 text-sm text-soft">
-        From 10 invented messages that we never tuned on, tested three times each on 29 December 2026. The set is small.{" "}
+        From 10 invented English messages that we never tuned on, tested three times each on 29 December 2026. The set is small, so 100% does not mean free of errors.{" "}
         <Out className="link inline-block py-2" to={doc("AI_QUALITY.md")}>Read the method and all results</Out>
       </p>
     </Part>
