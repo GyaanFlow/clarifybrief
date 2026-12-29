@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import AliasChoices, Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -26,11 +26,19 @@ class Settings(BaseSettings):
     requests_per_10_minutes: int = 40
     ai_calls_per_day: int = 600
     # Header holding the visitor's address, set by the hosting provider's proxy.
+    # Railway is recognised, so it needs no setting there.
     client_ip_header: str = ""
+    railway: str = Field("", validation_alias="RAILWAY_ENVIRONMENT_NAME")
     # The commit that is running. Render and Railway set these by themselves.
     commit: str = Field("", validation_alias=AliasChoices("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA"))
 
     frontend_dist: Path = ROOT / "frontend" / "dist"
+
+    @model_validator(mode="after")
+    def know_the_host(self):
+        if self.railway and not self.client_ip_header:
+            self.client_ip_header = "X-Real-IP"
+        return self
 
 
 @lru_cache

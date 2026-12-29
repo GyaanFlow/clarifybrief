@@ -28,6 +28,8 @@ Changes that users or developers would notice, newest first. The layout follows 
 - "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
 
 ### Changed
+- Railway needs only the API key. The visitor's address is found by itself there.
+- The backend sends the website compressed, and browsers keep the built files, so a second visit loads faster.
 - The second AI check reads the whole message, so it notices when the client changes or doubts something elsewhere.
 - A larger model gets the list of problems to repair, and the ladder stops when it does no better.
 - A model that hangs no longer uses up the time of the next one.

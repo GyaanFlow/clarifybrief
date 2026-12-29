@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -94,11 +95,15 @@ def create_app(settings: Settings | None = None, claude: Claude | None = None) -
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
         )
+        # Built files have a new name whenever they change, so browsers can keep them. Everything else is checked again.
+        keep = request.url.path.startswith("/assets/") and response.status_code in (200, 304)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if keep else "no-cache"
         # Only the ID, address, status and time are logged. Never the text.
         log.info("%s %s %s %s %.0fms", request.state.id, request.method, request.url.path, response.status_code,
                  (time.perf_counter() - started) * 1000)  # fmt: skip
         return response
 
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     origins = [o.strip().rstrip("/") for o in settings.allowed_origins.split(",") if o.strip()]
     if origins:
         app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],

@@ -22,13 +22,38 @@ The website never sleeps. The free backend sleeps after 15 minutes without visit
 
 ## Railway
 
-Railway finds the `Dockerfile` by itself. We do not include a `railway.json`, because Railway is [retiring that file](https://docs.railway.com/config-as-code).
+Railway builds the `Dockerfile` by itself. One service serves both the website and the backend, so nothing else needs to be set up. There is no `railway.json`, because Railway is [retiring that file](https://docs.railway.com/infrastructure-as-code).
 
-1. Create a project from this GitHub repository. One service serves both the website and the backend.
-2. In the service's variables, add `ANTHROPIC_API_KEY`, and `CLIENT_IP_HEADER` with the value `X-Real-IP`.
-3. In its settings, choose the `main` branch and set the health check path to `/health`.
-4. Keep one replica, because the limits are kept in memory.
-5. Generate a public domain, then do the checks below.
+1. In [Railway](https://railway.com/new), choose **Deploy from GitHub repo** and pick this repository. If the repository is not listed, allow Railway to see it on GitHub.
+2. Open the service, then **Variables**, and add `ANTHROPIC_API_KEY`. Nothing else is needed.
+3. In **Settings**, check that the branch is `main`, and set the health check path to `/health`.
+4. In **Settings**, under **Networking**, generate a domain. If it asks for a port, use the one shown in the deploy log.
+5. Deploy, then do the checks below.
+
+Keep one replica, because the limits are kept in memory.
+
+### What it costs
+
+Railway charges for the memory and processor time that are used ([prices](https://docs.railway.com/pricing/plans), December 2026: $10 per GB of memory per month, $20 per processor per month).
+
+| | Measured on one computer | Per month, always on |
+| --- | --- | --- |
+| Memory | about 100 to 120 MB | about $1.20 |
+| Processor, no visitors | about 0.2% | about $0.04 |
+
+So the $5 trial credit is enough for its 30 days, with room for visitors. Claude API use is billed separately by Anthropic.
+
+If the website works but every AI check fails, look at the account: a trial account that Railway has not verified has [restricted outbound network access](https://docs.railway.com/pricing/free-plan). Connect GitHub to verify it.
+
+Leave **Serverless** off while people are judging the website. It saves about $1 a month, but the first visitor after a quiet period can see an [error page](https://docs.railway.com/deployments/serverless).
+
+## Move from Railway to Render
+
+Both setups stay in the repo, and no data needs to move, because nothing is stored on the server.
+
+1. Deploy on Render with the steps above, and do the checks below on the new address.
+2. Replace the link everywhere you shared it. Answer links that were already sent still point to the old address, and drafts stay in the browser under the old address.
+3. Delete the Railway service.
 
 ## Check it after every deployment
 

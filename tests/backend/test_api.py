@@ -3,7 +3,10 @@ import json
 import anthropic
 import httpx2
 import pytest
+from clarify.main import create_app
+from clarify.settings import Settings
 from conftest import FakeAnthropic, pt
+from fastapi.testclient import TestClient
 from test_rules import BAKERY
 
 GOOD = {
@@ -217,3 +220,23 @@ def test_a_bare_yes_settles_only_the_point_it_was_asked_about(app):
     assert first["before"] is None
     assert first["after"]["answer_to"] == questions[0]["text"]
     assert second["before"]["id"] == "p1"
+
+
+def test_railway_needs_no_setting_for_the_visitor_address(monkeypatch):
+    assert Settings(_env_file=None).client_ip_header == ""
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_NAME", "production")
+    assert Settings(_env_file=None).client_ip_header == "X-Real-IP"
+    monkeypatch.setenv("CLIENT_IP_HEADER", "CF-Connecting-IP")
+    assert Settings(_env_file=None).client_ip_header == "CF-Connecting-IP"
+
+
+def test_only_built_files_are_kept_by_browsers(tmp_path):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("page")
+    (tmp_path / "assets" / "index-abc.js").write_text("let a = 1;" * 500)
+    client = TestClient(create_app(Settings(_env_file=None, frontend_dist=tmp_path)))
+    script = client.get("/assets/index-abc.js")
+    assert "immutable" in script.headers["cache-control"]
+    assert script.headers["content-encoding"] == "gzip"
+    for path in ("/", "/health", "/assets/missing.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache"
