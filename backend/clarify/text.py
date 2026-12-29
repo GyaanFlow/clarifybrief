@@ -2,6 +2,7 @@
 
 import re
 
+from .hindi import LETTER
 from .models import Span
 
 _SAME = {
@@ -9,6 +10,10 @@ _SAME = {
     "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u201f": '"',
     "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-",
 }  # fmt: skip
+
+# The dot under a Hindi letter, which many people leave out, and marks that only change how letters join.
+_UNSEEN = "\u093c\u200b\u200c\u200d"
+_SAME |= {chr(0x958 + i): c for i, c in enumerate("कखगजडढफय")}
 
 HIDDEN = "\u2022"
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -27,6 +32,8 @@ def _normalise(text: str) -> tuple[str, list[int]]:
     chars: list[str] = []
     positions: list[int] = []
     for i, ch in enumerate(text):
+        if ch in _UNSEEN:
+            continue
         if ch.isspace():
             if chars and chars[-1] == " ":
                 continue
@@ -38,16 +45,22 @@ def _normalise(text: str) -> tuple[str, list[int]]:
     return "".join(chars), positions
 
 
+def _end(text: str, i: int) -> int:
+    while i < len(text) and text[i] == "\u093c":
+        i += 1
+    return i
+
+
 def find_quote(text: str, quote: str) -> list[Span]:
     """Every place where the quote appears as whole words. Near misses are never accepted."""
     haystack, positions = _normalise(text)
     needle = _normalise(quote.strip())[0]
     if not any(c.isalnum() for c in needle):
         return []
-    left = r"(?<!\w)" if needle[0].isalnum() else ""
-    right = r"(?!\w)" if needle[-1].isalnum() else ""
+    left = rf"(?<!{LETTER})" if re.match(LETTER, needle[0]) else ""
+    right = rf"(?!{LETTER})" if re.match(LETTER, needle[-1]) else ""
     return [
-        Span(start=positions[m.start()], end=positions[m.end() - 1] + 1)
+        Span(start=positions[m.start()], end=_end(text, positions[m.end() - 1] + 1))
         for m in re.finditer(left + re.escape(needle) + right, haystack)
     ]
 
@@ -61,8 +74,8 @@ def without_list_numbers(text: str) -> str:
     return _LIST_NUMBER.sub(lambda m: " " * len(m.group()), text)
 
 
-_SENTENCE_BREAK = re.compile(r"[.!?](?=\s|$)|\n")
-_CLAUSE_BREAK = re.compile(r"[.!?](?=\s|$)|[\n;,:]|\b(?:but|however|though)\b", re.I)
+_SENTENCE_BREAK = re.compile(r"[.!?\u0964](?=\s|$)|\n")
+_CLAUSE_BREAK = re.compile(r"[.!?\u0964](?=\s|$)|[\n;,:]|\b(?:but|however|though|lekin|magar)\b|लेकिन|मगर", re.I)
 
 
 def _segment(text: str, span: Span, breaks: re.Pattern[str]) -> tuple[int, int]:
@@ -74,7 +87,7 @@ def _segment(text: str, span: Span, breaks: re.Pattern[str]) -> tuple[int, int]:
 def _without_last_mark(text: str, span: Span) -> Span:
     """A quote can include its own final punctuation. Without this, "after" would be the next sentence."""
     end = span.end
-    while end > span.start + 1 and not text[end - 1].isalnum():
+    while end > span.start + 1 and not re.match(LETTER, text[end - 1]):
         end -= 1
     return Span(start=span.start, end=end)
 

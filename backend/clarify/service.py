@@ -69,8 +69,8 @@ async def analyze(claude: Claude, message: str) -> AnalyzeResponse:
     unused.sort(key=lambda s: s.start)
     points += rules.missing_points(points, message)
     notice = None
-    if not extraction.in_english:
-        notice = "This message does not look like English. ClarifyBrief is built for English, so check every point."
+    if not extraction.known_language:
+        notice = "ClarifyBrief reads English, Hindi and Hinglish. This message looks like another language, so check every point."
     return AnalyzeResponse(
         points=points, vague_words=vague, questions=questions_for(points), unused=unused,
         background=checked.background, quotes_found=quotes_found, rejected=checked.rejected, meaning_checked=meaning_checked, notice=notice,

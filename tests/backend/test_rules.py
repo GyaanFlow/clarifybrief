@@ -385,3 +385,52 @@ def test_a_lone_doubt_word_joins_the_amount():
     assert [p.statement for p in points] == ["Budget: 80k"]
     assert points[0].label == Label.unclear
     assert [text[s.start : s.end] for s in points[0].spans] == ["80k", "around"]
+
+
+SAREE = ("Namaste ji, mujhe apni saree shop ke liye ek acchi website chahiye. Blog nahi chahiye. App shayad baad mein. "
+         "Budget pachas hazaar rupaye hai. 20 March tak chahiye. Do page chahiye. Kya aap SEO bhi karte ho? Gallery ya video chahiye.")
+DUKAAN = "मुझे सुंदर वेबसाइट चाहिए। ब्लॉग नहीं चाहिए। बजट ₹५०,००० है। २० मार्च तक चाहिए। संपर्क फ़ॉर्म चाहिए। ऐप शायद बाद में।"
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "statement", "quote", "kind", "expected"),
+    [
+        (SAREE, "pages", "No blog", "Blog nahi chahiye", "exclusion", Label.confirmed),
+        (SAREE, "pages", "No blog", "Blog", "exclusion", Label.confirmed),
+        (SAREE, "pages", "Blog", "Blog", "deliverable", Label.unclear),
+        (SAREE, "features", "App", "App", "deliverable", Label.unclear),
+        (SAREE, "features", "SEO", "SEO bhi", "deliverable", Label.unclear),
+        (SAREE, "features", "Gallery", "Gallery", "deliverable", Label.unclear),
+        (SAREE, "budget", "Budget: 50,000 rupees", "Budget pachas hazaar rupaye hai", "detail", Label.confirmed),
+        (SAREE, "budget", "Budget: 60,000 rupees", "Budget pachas hazaar rupaye hai", "detail", Label.unclear),
+        (SAREE, "deadline", "Deadline: 20 March", "20 March tak", "detail", Label.confirmed),
+        (SAREE, "pages", "2 pages", "Do page chahiye", "deliverable", Label.confirmed),
+        (DUKAAN, "pages", "No blog", "ब्लॉग नहीं चाहिए", "exclusion", Label.confirmed),
+        (DUKAAN, "pages", "Blog", "ब्लॉग", "deliverable", Label.unclear),
+        (DUKAAN, "budget", "Budget: ₹50,000", "बजट ₹५०,००० है", "detail", Label.confirmed),
+        (DUKAAN, "deadline", "Deadline: 20 March", "२० मार्च तक", "detail", Label.confirmed),
+        (DUKAAN, "features", "Contact form", "संपर्क फॉर्म", "deliverable", Label.confirmed),
+        (DUKAAN, "features", "App", "ऐप", "deliverable", Label.unclear),
+        ("Photos baad mein bhejunga", "content", "The client sends photos later", "Photos baad mein bhejunga", "client_task", Label.confirmed),
+        ("Blog nahi chahiye lekin contact form chahiye", "features", "Contact form", "contact form", "deliverable", Label.confirmed),
+        ("Budget 40 se 50 hazaar rupaye", "budget", "Budget: 50 thousand rupees", "50 hazaar rupaye", "detail", Label.unclear),
+        # English words that look like Hindi ones.
+        ("A yoga mat shop. Customers do book a class.", "features", "Book a class", "Customers do book a class", "deliverable", Label.confirmed),
+        ("Bina approves the design", "approval", "Bina approves the design", "Bina approves the design", "detail", Label.confirmed),
+    ],
+)  # fmt: skip
+def test_hindi_and_hinglish(message, category, statement, quote, kind, expected):
+    point = label(message, category, statement, quote, kind)
+    assert (point.label, point.kind) == (expected, kind), point.reason
+
+
+def test_hindi_words_are_never_cut_in_half():
+    assert find_quote("फोटो चाहिए", "फो") == [] and find_quote("फ़ोटो", "फोटो")[0].end == 5
+    assert [v.word for v in find_vague(DUKAAN)] == ["सुंदर"] and [v.word for v in find_vague(SAREE)] == ["acchi"]
+
+
+def test_two_hindi_budgets_are_a_conflict():
+    text = "Budget do lakh hai. Budget teen lakh hai."
+    points = [label(text, "budget", s, q) for s, q in [("Rs 2 lakh", "do lakh"), ("Rs 3 lakh", "teen lakh")]]
+    mark_conflicts(points)
+    assert all(p.label == Label.unclear and "different" in p.reason for p in points)

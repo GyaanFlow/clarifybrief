@@ -122,7 +122,7 @@ const FAQ = [
   ["Can the AI still be wrong?", "Yes. A real quote can be misread, so the quote always stays beside its point. Check the draft before you send it."],
   ["What is the Builder Test?", "Claude plans the smallest, a typical and the fullest project that the client's words allow. Our code compares the plans, and each difference becomes a question."],
   ["What does my client see?", "Only the questions, on a page that needs no account. Their answers stay on that page until they copy or share them."],
-  ["Which languages work?", "Only English for now. For other languages you see a warning."],
+  ["Which languages work?", "English, Hindi and Hinglish. The brief and the questions are written in English, and the client's own words stay as they are. For other languages you see a warning."],
   ["Why was I asked to wait a few minutes?", "The number of requests is limited, so that the app stays available for everyone. Your text is kept while you wait."],
 ];
 

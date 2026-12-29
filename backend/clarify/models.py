@@ -76,7 +76,7 @@ class AiPoint(AiModel):
 
 
 class AiExtraction(AiModel):
-    in_english: bool
+    known_language: bool
     points: list[AiPoint]
 
 

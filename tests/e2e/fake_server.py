@@ -15,7 +15,7 @@ from conftest import FakeAnthropic, pt  # noqa: E402
 
 ANSWERS = {
     "bakery": {
-        "in_english": True,
+        "known_language": True,
         "points": [
             pt("goal", "Website for a bakery", "website for our bakery", "deliverable"),
             pt("style", "Modern", "modern"),
@@ -28,7 +28,7 @@ ANSWERS = {
             pt("hosting", "Hosted on AWS", "hosted on AWS"),
         ],
     },
-    "nothing": {"in_english": True, "points": []},
+    "nothing": {"known_language": True, "points": []},
 }
 PLANS = {
     "smallest": ["contact_form"],
@@ -49,7 +49,7 @@ class Scripted(FakeAnthropic):
         self.answers = {"plan": None, "reply": REPLY, "extract": ANSWERS["bakery" if "bakery" in text else "nothing"]}
         if "planned for 1 June" in text:
             old = pt("deadline", "Deadline: 1 June", "Our old site was planned for 1 June") | {"standing": "background"}
-            self.answers["extract"] = {"in_english": True, "points": [*ANSWERS["bakery"]["points"], old]}
+            self.answers["extract"] = {"known_language": True, "points": [*ANSWERS["bakery"]["points"], old]}
         if "BROKEN" in text:
             self.answers["extract"] = ("refusal", "")
         if "decisions" in fields:

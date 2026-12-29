@@ -18,7 +18,7 @@ FULL = [
 
 
 def ex(points):
-    return {"in_english": True, "points": points}
+    return {"known_language": True, "points": points}
 
 
 def run(app, *answers, **more):

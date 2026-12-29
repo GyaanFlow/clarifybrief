@@ -3,10 +3,11 @@
 import re
 from dataclasses import dataclass, field
 
+from . import hindi
 from .models import AiPoint, Category, Kind, Label, Point, Source, Span, Standing, VagueWord
 from .text import around, find_quote, sentence_around, without_list_numbers, words_before
 from .words import (
-    AFTER_HEDGE, CONDITION, FILLER, HEDGES, LATER, NEGATION, NEW_CLAUSE, PAST, REPLACED, TOO_MUCH, find_vague,
+    AFTER_HEDGE, CONDITION, DOUBT_AFTER, FILLER, HEDGES, LATER, NEGATION, NEW_CLAUSE, NO_AFTER, PAST, REPLACED, TOO_MUCH, find_vague,
 )  # fmt: skip
 
 # ---- Numbers and dates ----
@@ -38,7 +39,7 @@ _CURRENCY = re.compile(
 
 
 def numbers_in(text: str) -> set[float]:
-    text = _ORDINAL.sub(r"\1 ", text)
+    text = _ORDINAL.sub(r"\1 ", hindi.plain(text))
     found = {
         float(n.replace(",", "").rstrip(".")) * _SCALE.get(scale.lower(), 1) for n, scale in _DIGITS.findall(text)
     }
@@ -47,6 +48,7 @@ def numbers_in(text: str) -> set[float]:
 
 
 def _dates_in(text: str) -> set[str]:
+    text = hindi.plain(text)
     months = set()
     for m in _MONTH.finditer(text):
         # "may" is usually a verb, so it counts as a month only when capitalised or next to a day.
@@ -60,7 +62,7 @@ def _currencies_in(text: str) -> set[str]:
     kinds = {"$": "usd", "dollar": "usd", "€": "eur", "euro": "eur", "£": "gbp", "pound": "gbp", "₹": "inr",
              "rs": "inr", "rupee": "inr", "lakh": "inr", "crore": "inr"}  # fmt: skip
     found = set()
-    for m in _CURRENCY.finditer(text):
+    for m in _CURRENCY.finditer(hindi.plain(text)):
         word = m.group().lower().strip(" .0123456789").rstrip("s") or "rs"
         found.add(kinds.get(word, "inr" if word == "r" else word))
     return found
@@ -69,13 +71,14 @@ def _currencies_in(text: str) -> set[str]:
 def _numbers_match(statement: str, quote: str) -> bool:
     # "one" is often not a number ("one website"), so it never fails a point.
     return (
-        numbers_in(statement) - {1.0} <= numbers_in(quote)
+        numbers_in(statement) - {1.0} <= numbers_in(quote) | hindi.counts_in(quote)
         and _dates_in(statement) <= _dates_in(quote)
         and _currencies_in(statement) <= _currencies_in(quote)
     )
 
 
 def _date_problem(quote: str) -> str | None:
+    quote = hindi.plain(quote)
     if _MONTH_WITH_DAY.search(quote) or _ISO_DATE.search(quote):
         return None
     slash = _SLASH_DATE.search(quote)
@@ -93,7 +96,7 @@ def _date_problem(quote: str) -> str | None:
 
 _INFO_QUESTION = re.compile(
     r"^(?:(?:hi|hello|also|and|so|btw)\b[\s,]*)*(?:do|does|is|are|should|what|which|how|when|where|who|why"
-    r"|(?:can|could|would|will) you also|can we also|is it possible)\b",
+    r"|(?:can|could|would|will) you also|can we also|is it possible)\b|^(?:(?:hi|hello|namaste|aur|ji)\b[\s,]*)*(?:" + hindi.QUESTION + ")",
     re.I,
 )
 UNDECIDED = "The client does not seem to have decided this yet."
@@ -101,13 +104,13 @@ NOT_IN_WORDS = "A number, date or currency in this point is not in the client's 
 _LOOSE_COMPARISON = re.compile(r"\b(?:same as|similar to|something like|just like)\b", re.I)
 
 
-_AMOUNT = r"(?:rs\.?|inr|[$€£₹])?\s*\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|thousand|st|nd|rd|th)?\b"
+_AMOUNT = r"(?:rs\.?|inr|[$€£₹])?\s*\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|thousand|hazaa?r|hajaa?r|हज़?ार|लाख|st|nd|rd|th)?\b"
 _END = rf"{_AMOUNT}(?:\s*(?:of\s+)?{_MONTH.pattern})?"
 _RANGE = re.compile(
-    rf"(?<![\d/.,-])(?:between\s+{_END}\s*and|{_END}\s*(?P<join>[-\u2013\u2014]|to|or))\s*{_END}(?![\d/]|-\d)", re.I
+    rf"(?<![\d/.,-])(?:between\s+{_END}\s*and|{_END}\s*(?P<join>[-\u2013\u2014]|to|or|se|ya|से|या))\s*{_END}(?![\d/]|-\d)", re.I
 )
-_OR_BEFORE = re.compile(r"\bor\s+(?:an?\s+|the\s+)?$", re.I)
-_OR_AFTER = re.compile(r"^\s*,?\s*or\b(?!\s+so\b)", re.I)
+_OR_BEFORE = re.compile(rf"\b(?:or|{hindi.OR})\s+(?:an?\s+|the\s+)?$", re.I)
+_OR_AFTER = re.compile(rf"^\s*,?\s*(?:or\b(?!\s+so\b)|(?:{hindi.OR})(?!{hindi.LETTER}))", re.I)
 _AFTER_DATE = re.compile(r"\b(?:after|not before|no earlier than)\s+(?:the\s+)?$", re.I)
 
 
@@ -136,10 +139,12 @@ def _changed_by_sentence(text: str, point: AiPoint, spans: list[Span], kind: Kin
             return "The client seems to rule this out in the same sentence."
         for m in _RANGE.finditer(sentence):
             given = numbers_in(m.group())
-            if said & given and ((m["join"] or "").lower() == "or" or not given <= said):
+            if said & given and ((m["join"] or "").lower() in ("or", "ya", "या") or not given <= said):
                 return f"“{m.group().strip()}” is a range or a choice, not one answer."
         if condition := CONDITION.search(sentence):
             return f"“{condition.group().strip()}” means that this depends on something."
+        if doubt := DOUBT_AFTER.search(clause_after):
+            return f"“{doubt['doubt'].strip()}” shows that the client has not decided."
         if hedge := AFTER_HEDGE.search(clause_after):
             return f"“{hedge.group().strip()}” shows that the client has not decided."
         if REPLACED.search(before):
@@ -190,10 +195,13 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
 
     if kind == Kind.exclusion:
         listed = any(_after_no(around(text, s)[0]) is not None for s in spans)
-        if not (listed or NEGATION.search(quote) or any(NEGATION.search(b) for b in before)):
+        ruled_out = any(NO_AFTER.search(around(text, s)[2]) for s in spans)
+        if not (listed or ruled_out or NEGATION.search(quote) or any(NEGATION.search(b) for b in before)):
             return "The client's words do not clearly say that this is not included."
     elif any(NEGATION.search(b) for b in before) and not NEGATION.search(quote):
         return "The words just before this quote say “no” or “not”."
+    elif not NEGATION.search(quote) and any(NO_AFTER.search(around(text, s)[2]) for s in spans):
+        return "The words just after this quote say “no” or “not”."
 
     if any(
         (sentence := sentence_around(text, s)).endswith("?") and _INFO_QUESTION.search(sentence) for s in spans
@@ -311,7 +319,7 @@ def value_of(point: Point) -> tuple:
     text = point.quote or point.statement
     if point.source == Source.reply:
         text = without_list_numbers(text)
-    return (frozenset(numbers_in(text)), frozenset(_dates_in(text)))
+    return (frozenset(numbers_in(text) | hindi.counts_in(text)), frozenset(_dates_in(text)))
 
 
 def mark_conflicts(points: list[Point]) -> None:
@@ -346,8 +354,8 @@ def add_uncovered_vague_words(points: list[Point], vague: list[VagueWord], backg
         )
 
 
-_PIECE_END = re.compile(r"[.!?,;:]+(?=\s|$)|\n|\b(?:and|but|also|plus)\b", re.I)
-_WORD = re.compile(r"\w+(?:['\u2019-]\w+)*")
+_PIECE_END = re.compile(rf"[.!?,;:\u0964]+(?=\s|$)|\n|\b(?:and|but|also|plus)\b|{hindi.AND}", re.I)
+_WORD = re.compile(rf"{hindi.LETTER}+(?:['\u2019-]{hindi.LETTER}+)*")
 
 
 def unused_parts(text: str, points: list[Point], background: list[Span] = ()) -> list[Span]:
@@ -391,13 +399,13 @@ REQUIRED = {
 }
 
 
-_ONLINE = re.compile(r"\b(?:web ?sites?|sites?|web|apps?|online|pages?|shop|store|portal|platform|software|blog)\b", re.I)
+_ONLINE = re.compile(r"\b(?:web ?sites?|sites?|web|apps?|online|pages?|shop|store|portal|platform|software|blog)\b|वेबसाइट|साइट|ऐप|ऑनलाइन|पेज", re.I)
 _NOT_ONLINE = re.compile(
     r"\b(?:logos?|posters?|flyers?|brochures?|banners?|business cards?|videos?|illustrations?|packaging|menus? design)\b", re.I
 )
 
 
-_PAGE = re.compile(r"\b(?:\w*pages?|screens?|sections?|tabs?)\b", re.I)
+_PAGE = re.compile(r"\b(?:\w*pages?|screens?|sections?|tabs?)\b|पेज|पन्ने", re.I)
 
 
 _DOMAIN = re.compile(r"\b(?:sub)?domains?\b|\bweb ?address(?:es)?\b|\burl\b", re.I)
