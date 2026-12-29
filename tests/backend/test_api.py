@@ -240,3 +240,45 @@ def test_only_built_files_are_kept_by_browsers(tmp_path):
     assert script.headers["content-encoding"] == "gzip"
     for path in ("/", "/health", "/assets/missing.js"):
         assert client.get(path).headers["cache-control"] == "no-cache"
+
+
+def test_a_crash_shows_a_short_error_and_never_logs_the_text(app, monkeypatch, caplog):
+    async def broken(*_):
+        raise ValueError("secret client words")
+
+    monkeypatch.setattr("clarify.main.service.analyze", broken)
+    client = app()
+    client._transport.raise_server_exceptions = True  # Nothing may reach the server, which would print it.
+    r = client.post("/analyze", json={"message": "secret client words"})
+    assert r.status_code == 500 and r.json()["error"]["code"] == "unexpected" and r.headers["x-frame-options"] == "DENY"
+    assert "secret" not in caplog.text and "secret" not in r.text
+
+
+def test_one_visitor_cannot_use_up_the_day(app):
+    client = app(requests_per_day=2)
+    codes = [client.post("/analyze", json={"message": " "}).status_code for _ in range(3)]
+    assert codes == [422, 422, 429]
+    assert client.post("/conversation", json={"message": "hi"}).status_code == 200
+
+
+def test_ipv6_addresses_of_one_home_count_together(app):
+    client = app(requests_per_10_minutes=2, client_ip_header="X-Real-IP")
+    codes = [client.post("/analyze", json={"message": " "}, headers={"X-Real-IP": f"2001:db8:1:2::{n}"}).status_code for n in range(3)]
+    assert codes == [422, 422, 429]
+    assert client.post("/analyze", json={"message": " "}, headers={"X-Real-IP": "2001:db8:1:3::1"}).status_code == 422
+
+
+def test_the_visitor_list_never_grows_without_end(monkeypatch):
+    from clarify.main import RateLimit
+
+    monkeypatch.setattr(RateLimit, "MOST", 50)
+    limit = RateLimit(3)
+    assert all(limit.allow(str(n)) for n in range(500)) and len(limit.seen) <= 51
+
+
+def test_contact_details_that_a_visitor_adds_are_hidden_from_the_ai(app):
+    fake = FakeAnthropic(scope={"requests": []})
+    point = {"id": "x", "category": "other", "statement": "Call 98765 43210 or a@b.com", "label": "confirmed", "source": "added_by_you"}
+    app(fake).post("/scope", json={"points": [point], "later": "Please add a blog"})
+    sent = fake.sent[0]["messages"][0]["content"]
+    assert "98765" not in sent and "a@b.com" not in sent and "blog" in sent

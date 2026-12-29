@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     ai_calls_at_once: int = 6
     # Limits that protect the API bill.
     requests_per_10_minutes: int = 40
+    requests_per_day: int = 200  # For each visitor, so that one person cannot use up the whole day for everybody.
     ai_calls_per_day: int = 600
     # Header holding the visitor's address, set by the hosting provider's proxy.
     # Railway is recognised, so it needs no setting there.

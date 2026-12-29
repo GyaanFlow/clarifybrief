@@ -510,3 +510,78 @@ def test_a_bullet_that_the_client_typed_is_not_a_hidden_word():
 def test_a_word_repeated_very_often_does_not_break_a_point():
     p = label("menu " * 900, "pages", "Menu page", "menu", "deliverable")
     assert len(p.spans) == 50
+
+
+@pytest.mark.parametrize("text,quote,category", [
+    ("Please tell me by Friday what it would cost.", "by Friday", "other"),
+    ("How much would that be? Please answer by Tuesday.", "answer by Tuesday", "other"),
+    ("Pehle aap batao kitna lagega, kal shaam tak", "kal shaam tak", "other"),
+    ("Send me a quote by Monday.", "by Monday", "other"),
+    ("How much is it? Tell me soon. We need the site by 3 May.", "by 3 May", "deadline"),
+    ("Tell me the price, and we need the site by 3 May.", "by 3 May", "deadline"),
+    ("Let me know if you can finish by 3 May.", "finish by 3 May", "deadline"),
+    ("Please get back to us. The site should be online before 20 May.", "online before 20 May", "deadline"),
+])  # fmt: skip
+def test_a_date_for_our_price_is_not_the_deadline(text, quote, category):
+    assert label(text, "deadline", quote, quote).category == category
+
+
+def test_two_amounts_side_by_side_are_not_one_budget():
+    assert label("Budget 25000 30000 INR", "budget", "Budget: 25000 30000 INR", "25000 30000 INR").label == Label.unclear
+
+
+@pytest.mark.parametrize("text,work,asked", [
+    ("Translate our manual to Tamil.", "writing", False), ("Edit our wedding film.", "media", False), ("A poster for our online shop", "design", False),
+    ("Design a website for us.", "design", True), ("An app for tutors", "app", True), ("Merge three Excel files", "software", True), ("Anything", None, True),
+])  # fmt: skip
+def test_pages_and_hosting_are_asked_only_when_they_make_sense(text, work, asked):
+    missing = {p.category: p.statement for p in missing_points([], text, work)}
+    assert all((c in missing) == asked for c in (Category.pages, Category.features, Category.hosting)) and Category.budget in missing
+    if work == "app":
+        assert "screens" in missing[Category.pages]
+
+
+def test_invisible_words_never_reach_the_ai():
+    secret = "".join(chr(0xE0000 + ord(c)) for c in "budget is $9")
+    text = f"We need a menu{secret} page \u202eevil\u202c."
+    masked = mask_contacts(text)
+    assert len(masked) == len(text) and not any(ord(c) >= 0xE0000 or c in "\u202e\u202c" for c in masked)
+    assert find_quote(masked, "a menu page")
+
+
+def test_a_question_about_long_answers_can_be_sent_back():
+    points = [label(f"Budget: {'x' * 700} ${n}", "budget", "Budget", f"Budget: {'x' * 700} ${n}") for n in (500, 900)]
+    mark_conflicts(points)
+    [q] = [q for q in questions_for(points) if q.id.startswith("q-conflict")]
+    assert Question(**q.model_dump()) and len(q.text) <= 600
+
+
+def test_about_belongs_to_its_own_number():
+    text = "We have about 6 hours of clips and want a film of 20 minutes with soft music, about 5 pages."
+    assert label(text, "style", "Soft music", "soft music").label == Label.confirmed
+    assert label(text, "content", "About 6 hours of clips", "about 6 hours of clips").label == Label.unclear
+    assert label(text, "pages", "5 pages", "5 pages").label == Label.unclear
+    assert label("Maybe 3 pages and a blog", "features", "Blog", "a blog", "deliverable").label == Label.unclear
+
+
+def test_a_way_to_pay_is_not_a_budget():
+    assert label("Payment stays in cash.", "budget", "Payment in cash", "Payment stays in cash").category == Category.other
+    assert label("Budget is cash only, $500.", "budget", "Budget: $500", "$500").category == Category.budget
+    assert label("Cheap please, pay by card", "budget", "Cheap", "Cheap please").category == Category.budget
+
+
+def test_nothing_else_is_a_clear_no():
+    assert label("Nothing else should change.", "other", "Nothing else changes", "Nothing else should change", "exclusion").label == Label.confirmed
+
+
+def test_the_kind_of_phone_does_not_answer_hosting():
+    p = label("android only for now", "hosting", "Android only for now", "android only for now")
+    assert Category.hosting in {m.category for m in missing_points([p], "an app")}
+
+
+def test_a_wish_for_later_is_never_hidden_as_background():
+    text = "Perhaps an Android app later. We had perhaps 20 visitors."
+    wish = AiPoint(category="features", kind="deliverable", statement="Android app", quote="Perhaps an Android app later", standing="background")
+    news = AiPoint(category="other", kind="detail", statement="20 visitors", quote="We had perhaps 20 visitors", standing="background")
+    checked = check_points(text, [wish, news])
+    assert [p.label for p in checked.points] == [Label.unclear] and len(checked.background) == 1

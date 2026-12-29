@@ -45,7 +45,9 @@ HEDGES = re.compile(
     r"|ideally|hopefully|tbd|to be (?:decided|confirmed))\b|" + hindi.DOUBT,
     re.I,
 )
-NEGATION = re.compile(r"\b(?:no|not|without|never|nor|neither|cannot|except|avoid|skip|\w+n['\u2019]t|dont|wont)\b|" + hindi.NO, re.I)
+# "About 6 hours of clips and soft music": the "about" belongs to the 6, not to the music.
+NEARLY = re.compile(r"(?:about|around|approx(?:imately)?|roughly|lag ?bhag|takriban|kareeb|karib|लगभग|करीब|तकरीबन)$", re.I)
+NEGATION = re.compile(r"\b(?:no|not|nothing|nobody|none|without|never|nor|neither|cannot|except|avoid|skip|\w+n['\u2019]t|dont|wont)\b|" + hindi.NO, re.I)
 
 
 # The checks below look at the rest of the sentence, because a short quote can hide what the client really said.

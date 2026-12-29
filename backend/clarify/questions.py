@@ -23,6 +23,9 @@ _MISSING: dict[Category, tuple[int, str, tuple[str, ...]]] = {
 # The web address is known already, so only the hosting is asked about.
 _HOSTING_ONLY = ("Do you already have hosting for the site?", ("Yes", "No, please set it up"))
 
+# An app has screens, not pages.
+_SCREENS = ("Which screens should the app have?", ())
+
 _UNCLEAR: dict[Category, tuple[int, str]] = {
     Category.style: (72, "Can you send links to two examples whose style you like?"),
     Category.deadline: (92, "What is the latest date that works for you?"),
@@ -37,6 +40,13 @@ _UNCLEAR: dict[Category, tuple[int, str]] = {
 _MAYBE = re.compile(r"shows that the client has not decided|shows that this may not be part of the first version")
 
 
+MAX_QUESTIONS = 40  # Nobody answers more, and a reply can carry back 60, with those from the Builder Test.
+
+
+def _short(quote: str) -> str:
+    return quote if len(quote) <= 80 else quote[:77].rstrip() + "..."
+
+
 def _for_point(p: Point, domain_known: bool = False) -> Question | None:
     if p.label == Label.missing:
         if p.category not in _MISSING:
@@ -44,6 +54,8 @@ def _for_point(p: Point, domain_known: bool = False) -> Question | None:
         priority, text, options = _MISSING[p.category]
         if p.category == Category.hosting and domain_known:
             text, options = _HOSTING_ONLY
+        if p.category == Category.pages and "screens" in p.statement:
+            text, options = _SCREENS
         return Question(
             id=f"q-{p.id}", text=text, options=[*options, NOT_DECIDED] if options else [],
             why="The message does not mention this.", priority=priority,
@@ -51,8 +63,7 @@ def _for_point(p: Point, domain_known: bool = False) -> Question | None:
     if p.label != Label.unclear:
         return None
 
-    quote = (p.quote or p.statement).strip().rstrip(".,;:")
-    short = quote if len(quote) <= 80 else quote[:77].rstrip() + "..."
+    short = _short((p.quote or p.statement).strip().rstrip(".,;:"))
     if p.reason == CONFLICT_REASON:
         return Question(id=f"q-conflict-{p.category}", text="", why=p.reason, priority=96)
     if p.reason and p.reason.startswith("The client asked this as a question"):
@@ -79,8 +90,9 @@ def questions_for(points: list[Point]) -> list[Question]:
         if q is None or q.id in questions:
             continue
         if q.id.startswith("q-conflict-"):
-            both = [x.quote or x.statement for x in points if x.category == p.category and x.reason == CONFLICT_REASON]
+            both = [_short(x.quote or x.statement) for x in points if x.category == p.category and x.reason == CONFLICT_REASON]
             q.text = "You wrote " + " and ".join(f"“{b}”" for b in dict.fromkeys(both)) + ". Which one is right?"
+            q.text = q.text if len(q.text) <= 600 else "You gave different answers about this. Which one is right?"
             q.options = [*dict.fromkeys(both), NOT_DECIDED][:8]
         elif p.label == Label.unclear and not q.options and p.category in _UNCLEAR:
             # Several vague words about one subject need one question, not several.
@@ -89,7 +101,7 @@ def questions_for(points: list[Point]) -> list[Question]:
                 continue
             asked.add(ask)
         questions[q.id] = q
-    return sorted(questions.values(), key=lambda q: -q.priority)
+    return sorted(questions.values(), key=lambda q: -q.priority)[:MAX_QUESTIONS]
 
 
 def repeated_in(reply: str, questions: list[Question]) -> list[Span]:

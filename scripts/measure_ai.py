@@ -3,7 +3,7 @@
 From the main folder, with ANTHROPIC_API_KEY in .env:
     python scripts/measure_ai.py                  20 requests that may be used for tuning, 3 times each
     python scripts/measure_ai.py --kept-aside     the 10 requests that are kept aside
-    python scripts/measure_ai.py --set hindi      Hindi and Hinglish. Other sets: chats, scope
+    python scripts/measure_ai.py --set hindi      Hindi and Hinglish. Other sets: chats, scope, more
     python scripts/measure_ai.py --save out.json  also writes every result to a file
 """
 
@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "tests" / "ai")]
 
 from cases import CASES, KEPT_ASIDE  # noqa: E402
+from more_cases import MORE  # noqa: E402
 from new_cases import CHATS, HINDI, SCOPE  # noqa: E402
 from clarify.ai import AiUnavailable, Claude  # noqa: E402
 from clarify.hindi import LETTER  # noqa: E402
@@ -95,6 +96,12 @@ def score_reply(case: dict, proposals: list) -> tuple[Counter, list[str]]:
             if key == "reply_doubt":
                 n["safe:total"] += 1
                 n["safe:right"] += not any(p.label == Label.confirmed for p in found)
+    for words in case.get("reply_never", []):
+        found = [p.statement for p in after if has(p, words) and p.label == Label.confirmed]
+        n["safe:total"] += 1
+        n["safe:right"] += not found
+        if found:
+            wrong.append(f"safe: {words} in the reply <- {found}")
     return n, wrong
 
 
@@ -176,9 +183,9 @@ async def main() -> None:
     args.add_argument("--kept-aside", action="store_true")
     args.add_argument("--only", default="")
     args.add_argument("--save", default="")
-    args.add_argument("--set", default="english", choices=["english", "hindi", "chats", "scope"])
+    args.add_argument("--set", default="english", choices=["english", "hindi", "chats", "scope", "more"])
     a = args.parse_args()
-    every = {"english": CASES, "hindi": HINDI, "chats": CHATS, "scope": SCOPE}[a.set]
+    every = {"english": CASES, "hindi": HINDI, "chats": CHATS, "scope": SCOPE, "more": MORE}[a.set]
     cases = [c for c in every if (c["name"] in KEPT_ASIDE or bool(c.get("kept"))) == a.kept_aside and a.only in c["name"]]
     settings = get_settings().model_copy(update={"ai_calls_per_day": 100_000})
     claude = Claude(settings)

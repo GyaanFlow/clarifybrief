@@ -52,8 +52,16 @@ def _is_list(number: str) -> bool:
     return round_sums or known or counting
 
 
+# Characters that nobody can see but an AI can read, and marks that show text in another order than it is written.
+_INVISIBLE = re.compile("[\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\U000e0000-\U000e007f]")
+
+
 def mask_contacts(text: str) -> str:
-    """Replace emails and phone numbers with dots of the same length, so positions still match."""
+    """What the AI may see. Emails and phone numbers become dots, and invisible characters lose their meaning.
+
+    Nothing changes its length, so positions still match.
+    """
+    text = _INVISIBLE.sub("\u200b", text)
     text = _EMAIL.sub(lambda m: HIDDEN * len(m.group()), text)
     seen = _NOT_PHONE.sub(lambda m: "\0" * len(m.group()), text)
     for pattern in (_MOBILE, _PHONE):
@@ -149,3 +157,10 @@ def around(text: str, span: Span) -> tuple[str, str, str]:
 def sentence_around(text: str, span: Span) -> str:
     start, stop = _segment(text, _without_last_mark(text, span), _SENTENCE_BREAK)
     return text[start:stop].strip()
+
+
+def sentence_before(text: str, span: Span) -> str:
+    """The sentence that ends where the sentence of this quote starts, or nothing."""
+    start, _ = _segment(text, _without_last_mark(text, span), _SENTENCE_BREAK)
+    earlier = text[:start].rstrip()
+    return sentence_around(earlier, Span(start=len(earlier) - 1, end=len(earlier))) if earlier else ""

@@ -21,6 +21,7 @@ from . import prompts
 from .builder import SIZES, AiPlan
 from .models import AiExtraction, AiRequests, AiUpdates, AiVerdicts, ModelUse, Point, Question
 from .settings import Settings
+from .text import mask_contacts
 
 log = logging.getLogger("clarify")
 T = TypeVar("T", bound=BaseModel)
@@ -139,9 +140,16 @@ class Claude:
 
     async def _ask(self, use: ModelUse, system: str, content: str, shape: type[T], effort: str, last: bool,
                    seconds: float) -> T:  # fmt: skip
-        self._count_call()
-        async with self._slots:
+        try:
+            # When many people check at once, waiting in line must also end.
+            await asyncio.wait_for(self._slots.acquire(), seconds)
+        except TimeoutError:
+            raise AiUnavailable("ai_busy", BUSY) from None
+        try:
+            self._count_call()
             response = await self._send(use.model, system, content, shape, effort, last, seconds)
+        finally:
+            self._slots.release()
         use.input_tokens, use.output_tokens = response.usage.input_tokens, response.usage.output_tokens
         log.info("ai job=%s model=%s stop=%s in=%s out=%s", use.job, use.model, response.stop_reason,
                  use.input_tokens, use.output_tokens)  # fmt: skip
@@ -224,7 +232,7 @@ class Claude:
         self, message: str, points: list[Point], questions: list[Question], reply: str, trace: list[ModelUse],
         problems: Callable[[AiUpdates], list[str]],
     ) -> AiUpdates:  # fmt: skip
-        asked = "\n".join(f"{n}. {q.text} {' / '.join(q.options)}" for n, q in enumerate(questions, 1))
+        asked = "\n".join(mask_contacts(f"{n}. {q.text} {' / '.join(q.options)}") for n, q in enumerate(questions, 1))
         content = (
             prompts.wrap("client_message", message)
             + prompts.wrap("current_points", _list_points(points, ids=True))
@@ -251,7 +259,7 @@ def _list_points(points: list[Point], ids: bool = False) -> str:
             "category": p.category.value,
             "kind": p.kind.value,
             "status": p.label.value,
-            "point": p.statement,
+            "point": mask_contacts(p.statement),
         }
         for p in points
     ]

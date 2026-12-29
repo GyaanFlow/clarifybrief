@@ -66,7 +66,7 @@ def _messages(text: str, heads: list[re.Match[str]]) -> list[Message]:
         who = re.sub(r"\s*<[^>]*>|[\"*\u200e\u200f\u202a\u202c]", "", groups["who"] or "").strip()
         if who and body.strip() and not _NO_WORDS.match(body):
             start = head.end() + len(body) - len(body.lstrip())
-            found.append(Message(who[:60], start, head.end() + len(body.rstrip()), groups.get("a") or groups.get("b")))
+            found.append(Message(who[:60], start, head.end() + len(body.rstrip()), " ".join((groups.get("a") or groups.get("b") or "").split())[:40] or None))
     return found
 
 

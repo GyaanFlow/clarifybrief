@@ -76,9 +76,27 @@ class AiPoint(AiModel):
         return value.lower() if isinstance(value, str) else value
 
 
+class Work(StrEnum):
+    """What kind of thing is being made. It decides only which questions make sense."""
+
+    website = "website"
+    app = "app"
+    software = "software"  # A script, a spreadsheet, an automation or a change to one.
+    design = "design"  # A logo, a poster, cards or anything printed.
+    media = "media"  # Video, sound or photos.
+    writing = "writing"  # Text or a translation.
+    other = "other"
+
+
 class AiExtraction(AiModel):
     known_language: bool
+    work: Work = Work.website
     points: list[AiPoint]
+
+    @field_validator("work", mode="before")
+    @classmethod
+    def lower(cls, value):
+        return value.lower() if isinstance(value, str) else value
 
 
 class AiVerdict(AiModel):

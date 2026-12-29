@@ -1,5 +1,6 @@
 """Web routes only. The work happens in service.py and rules.py."""
 
+import ipaddress
 import logging
 import time
 import uuid
@@ -36,14 +37,18 @@ class BadInput(Exception):
 class RateLimit:
     """Counts recent requests per visitor in memory. Nothing is written to disk."""
 
+    MOST = 10_000
+
     def __init__(self, limit: int, seconds: float = 600):
         self.limit, self.seconds = limit, seconds
         self.seen: dict[str, deque[float]] = defaultdict(deque)
 
     def allow(self, who: str) -> bool:
         now = time.monotonic()
-        if len(self.seen) > 10_000:
-            self.seen = defaultdict(deque, {k: v for k, v in self.seen.items() if v and now - v[-1] < self.seconds})
+        if len(self.seen) >= self.MOST and who not in self.seen:
+            fresh = {k: v for k, v in self.seen.items() if v and now - v[-1] < self.seconds}
+            # If nobody can be forgotten, the older half goes, so that neither memory nor time grows without end.
+            self.seen = defaultdict(deque, fresh if len(fresh) < self.MOST else list(fresh.items())[self.MOST // 2 :])
         times = self.seen[who]
         while times and now - times[0] > self.seconds:
             times.popleft()
@@ -51,6 +56,17 @@ class RateLimit:
             return False
         times.append(now)
         return True
+
+
+def _visitor(address: str) -> str:
+    """One home or phone owns a whole block of IPv6 addresses, so the block counts as one visitor."""
+    try:
+        ip = ipaddress.ip_address(address.strip())
+    except ValueError:
+        return address.strip()[:60]
+    if ip.version == 6 and ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else str(ip)
 
 
 def _error(request: Request, status: int, code: str, message: str, retryable: bool = False,
@@ -90,6 +106,7 @@ def create_app(settings: Settings | None = None, claude: Claude | None = None) -
     settings = settings or get_settings()
     claude = claude or Claude(settings)
     limiter = RateLimit(settings.requests_per_10_minutes)
+    daily = RateLimit(settings.requests_per_day, 86_400)
     app = FastAPI(title="ClarifyBrief", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
@@ -99,20 +116,29 @@ def create_app(settings: Settings | None = None, claude: Claude | None = None) -
         response = None
         if request.method == "POST":
             who = request.headers.get(settings.client_ip_header, "") if settings.client_ip_header else ""
-            who = who or (request.client.host if request.client else "unknown")
+            who = _visitor(who or (request.client.host if request.client else "unknown"))
             size = request.headers.get("content-length", "")
             if not size.isdigit() or int(size) > MAX_BODY:
                 response = _error(request, 413, "too_large", "This request is too large.")
             elif not limiter.allow(who):
                 response = _error(request, 429, "too_many", "Too many requests. Please wait a few minutes.", True)
+            elif request.url.path != "/conversation" and not daily.allow(who):
+                response = _error(request, 429, "too_many_today", "You have used today's checks. Please come back tomorrow.")
         if response is None:
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception as e:  # Caught here, because the server would print it, and it can hold a client's words.
+                log.error("%s unexpected %s", request.state.id, type(e).__name__)
+                response = _error(request, 500, "unexpected", "Something went wrong on our side. Your text is safe.", True)
         response.headers["X-Request-ID"] = request.state.id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; "
+            "base-uri 'none'; object-src 'none'; form-action 'self'"
         )
         # Built files have a new name whenever they change, so browsers can keep them. Everything else is checked again.
         keep = request.url.path.startswith("/assets/") and response.status_code in (200, 304)
@@ -139,11 +165,6 @@ def create_app(settings: Settings | None = None, claude: Claude | None = None) -
     @app.exception_handler(AiUnavailable)
     async def ai_failed(request: Request, e: AiUnavailable):
         return _error(request, 503, e.code, e.message, e.retryable, getattr(request.state, "vague", None))
-
-    @app.exception_handler(Exception)
-    async def unexpected(request: Request, e: Exception):
-        log.error("%s unexpected %s", request.state.id, type(e).__name__)
-        return _error(request, 500, "unexpected", "Something went wrong on our side. Your text is safe.", True)
 
     @app.get("/health")
     async def health():

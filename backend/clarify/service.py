@@ -13,6 +13,7 @@ from .questions import is_about, merge, questions_for, repeated_in
 from .text import mask_contacts, sentence_around, without_list_numbers
 from .words import find_vague
 
+MAX_POINTS = 100  # The website may send back 150 points, with those that a visitor adds.
 NOT_SUPPORTED = "A second check found that the client's words do not fully prove this point."
 
 
@@ -31,7 +32,7 @@ async def _check_meaning(
     pairs = []
     for point in confirmed:
         span = point.spans[0]
-        pair = {"id": point.id, "point": point.statement, "quote": masked[span.start : span.end],
+        pair = {"id": point.id, "point": mask_contacts(point.statement), "quote": masked[span.start : span.end],
                 "sentence": sentence_around(view or masked, span)}  # fmt: skip
         pairs.append(pair)
         if point.earlier:
@@ -70,7 +71,7 @@ async def analyze(claude: Claude, message: str, me: list[str] | None = None) -> 
     extraction = await claude.extract(
         masked, trace, lambda a: quality.point_problems(view, a.points), conversation.describe(talk, me) if talk else ""
     )
-    checked = rules.check_points(view, extraction.points, original=message)
+    checked = rules.check_points(view, extraction.points[:MAX_POINTS], original=message)
     points = checked.points
     vague = find_vague(view)
     if not points:
@@ -88,7 +89,7 @@ async def analyze(claude: Claude, message: str, me: list[str] | None = None) -> 
     rules.add_uncovered_vague_words(points, vague, checked.background)
     unused = [*rules.unused_parts(view, points, [*checked.background, *settled]), *checked.background]
     unused.sort(key=lambda s: s.start)
-    points += rules.missing_points(points, view)
+    points += rules.missing_points(points, view, extraction.work)
     notice = None
     if not extraction.known_language:
         notice = "ClarifyBrief reads English, Hindi and Hinglish. This message looks like another language, so check every point."
@@ -140,7 +141,7 @@ async def read_reply(
     proposals: list[Proposal] = []
     rejected = 0
     asked: dict[str, str] = {}
-    for n, update in enumerate(answer.updates, 1):
+    for n, update in enumerate(answer.updates[:MAX_POINTS], 1):
         checked = rules.check_points(
             masked, [update], original=reply, source=Source.reply, prefix=f"reply{n}-", repeated=repeated
         )
@@ -192,7 +193,7 @@ async def check_scope(claude: Claude, points: list[Point], later: str) -> ScopeR
     items: list[ScopeItem] = []
     seen: list[Point] = []
     background, rejected = [], 0
-    for n, request in enumerate(answer.requests, 1):
+    for n, request in enumerate(answer.requests[:MAX_POINTS], 1):
         checked = rules.check_points(masked, [request], original=later, source=Source.reply, prefix=f"later{n}-")
         rejected += checked.rejected
         background += checked.background
@@ -204,8 +205,8 @@ async def check_scope(claude: Claude, points: list[Point], later: str) -> ScopeR
     agreed = [i for i in items if i.verdict == Verdict.agreed]
     if agreed:
         pairs = [
-            {"id": i.id, "point": i.after.statement, "sentence": mask_contacts(sentence_around(later, i.after.spans[0])),
-             "quote": f"{i.before.statement} ({mask_contacts(i.before.quote or 'added by the builder')})"}  # fmt: skip
+            {"id": i.id, "point": mask_contacts(i.after.statement), "sentence": sentence_around(masked, i.after.spans[0]),
+             "quote": mask_contacts(f"{i.before.statement} ({i.before.quote or 'added by the builder'})")}  # fmt: skip
             for i in agreed
         ]
         try:

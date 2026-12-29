@@ -6,10 +6,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 
 from . import hindi
-from .models import AiPoint, Category, Kind, Label, Point, Source, Span, Standing, VagueWord
-from .text import around, find_quote, sentence_around, show_hidden, without_list_numbers, words_before
+from .models import AiPoint, Category, Kind, Label, Point, Source, Span, Standing, VagueWord, Work
+from .text import around, find_quote, sentence_around, sentence_before, show_hidden, without_list_numbers, words_before
 from .words import (
-    AFTER_HEDGE, CONDITION, DOUBT_AFTER, FILLER, HEDGES, LATER, NEGATION, NEW_CLAUSE, NO_AFTER, PAST, REPLACED, TOO_MUCH, find_vague,
+    AFTER_HEDGE, CONDITION, DOUBT_AFTER, FILLER, HEDGES, LATER, NEARLY, NEGATION, NEW_CLAUSE, NO_AFTER, PAST, REPLACED, TOO_MUCH, find_vague,
 )  # fmt: skip
 
 # ---- Numbers and dates ----
@@ -156,6 +156,7 @@ _END = rf"{_AMOUNT}(?:\s*(?:of\s+)?{_MONTH.pattern})?"
 _RANGE = re.compile(
     rf"(?<![\d/.,-])(?:between\s+{_END}\s*and|{_END}\s*(?P<join>[-\u2013\u2014]|to|or|se|ya|से|या))\s*{_END}(?![\d/]|-\d)", re.I
 )
+_TWO_SUMS = re.compile(r"(?<![\d.,])\d[\d,]{3,}\s+\d[\d,]{3,}(?![\d.])")  # "25000 30000"
 _OR_BEFORE = re.compile(rf"\b(?:or|{hindi.OR})\s+(?:an?\s+|the\s+)?$", re.I)
 _OR_AFTER = re.compile(rf"^\s*,?\s*(?:or\b(?!\s+so\b)|(?:{hindi.OR})(?!{hindi.LETTER}))", re.I)
 _AFTER_DATE = re.compile(r"\b(?:after|not before|no earlier than)\s+(?:the\s+)?$", re.I)
@@ -216,6 +217,11 @@ def _changed_by_sentence(text: str, point: AiPoint, spans: list[Span], kind: Kin
     return None
 
 
+def _of_another_number(hedge: re.Match[str], before: str) -> bool:
+    after = before[hedge.end() :]
+    return bool(NEARLY.search(hedge.group()) and re.search(r"\d", after) and re.search(r"[^\W\d_]{2,}", after))
+
+
 def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_reply: bool) -> str | None:
     quote = text[spans[0].start : spans[0].end]
     if in_reply:
@@ -225,7 +231,10 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
     if not _numbers_match(point.statement, quote):
         return NOT_IN_WORDS
 
-    hedge = HEDGES.search(quote) or next((m for b in before if (m := HEDGES.search(b))), None)
+    hedge = HEDGES.search(quote) or next(
+        # Read together with the quote, because "about" counts only before a number: "about" + "5 pages".
+        (m for b in before for m in HEDGES.finditer(b + quote) if m.start() < len(b) and not _of_another_number(m, b)), None
+    )
     if hedge:
         return f"“{hedge.group()}” shows that the client has not decided."
 
@@ -261,6 +270,8 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
         return problem
     if point.category == Category.budget and numbers_in(quote) and not _currencies_in(quote):
         return "The client gave an amount but no currency."
+    if point.category == Category.budget and (two := _TWO_SUMS.search(quote)):
+        return f"“{two.group()}” is a range or a choice, not one answer."
     if point.standing == Standing.undecided:
         return UNDECIDED
     return None
@@ -269,14 +280,23 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
 _FINISH = re.compile(r"\b(?:launch\w*|(?:go|goes|going) live|live (?:on|by|before|ho|kar\w*|chahiye)|finish\w*|ready|deliver\w*|complet\w*)\b", re.I)
 _CALLED_DEADLINE = re.compile(r"^\W*(?:new |final )?deadline\b", re.I)
 # "Tell me what it will cost" asks for our price. It does not say what the client can spend.
-_ASKS_PRICE = re.compile(rf"\b(?:how much|quot(?:e|ation)|estimate|kitn[aei])\b|{hindi.script('कितना|कितने|कितनी')}", re.I)
-_TELL_US = re.compile(rf"\b(?:let (?:me|us) know|tell (?:me|us)|send (?:me|us)|bata\w*)\b|{hindi.script('बता|बताना|बताइए|बताओ')}", re.I)
+_ASKS_PRICE = re.compile(rf"\b(?:how much|quot(?:e|ation)|estimate|kitn[aei]|what (?:it|this|that|you|the \w+)(?: \w+)? (?:costs?|charge)|(?:your|the) (?:price|rate|charges)\W*(?:by|before|\?))\b|{hindi.script('कितना|कितने|कितनी')}", re.I)
+_TELL_US = re.compile(rf"\b(?:let (?:me|us) know|tell (?:me|us)|send (?:me|us)|answer|reply|get back|bata\w*)\b|{hindi.script('बता|बताना|बताइए|बताओ')}", re.I)
 _CAN_SPEND = re.compile(r"\b(?:budget|spend|afford|bajat|kharch kar\w*)\b|बजट|खर्च कर", re.I)
+_WAY_TO_PAY = re.compile(r"\b(?:cash|upi|cards?|paypal|razorpay|stripe|invoice|bank transfer|cheques?|checks?|advance|instal?ments?|payments?)\b|नकद|भुगतान", re.I)
+_WORK_DATE = re.compile(_FINISH.pattern + r"|\b(?:need|want|deadline|start|online|chahiye)\w*\b|चाहिए|तैयार", re.I)
 _START = re.compile(r"\b(?:start|begin|kick ?off|commence)\w*\b", re.I)
 # "People should book classes" is something to build, even if the AI files it under who the visitors are.
 _ACTION = re.compile(r"(?<!who )(?<!that )\b(?:(?:should|must)(?! (?:be|feel|like|love|know|have)\b)|(?:should |must )?be able to) \w+", re.I)
 _NEVER_BUILT = {Category.audience, Category.style, Category.start_date, Category.deadline, Category.budget,
                 Category.approval, Category.done}  # fmt: skip
+
+
+def _when_to_answer(text: str, span: Span) -> bool:
+    """"Tell me the price by Monday", or "How much is it? Please answer by Monday". """
+    sentence, before = sentence_around(text, span), sentence_before(text, span)
+    own = words_before(text, span) + text[span.start : span.end]
+    return bool(_TELL_US.search(sentence) and _ASKS_PRICE.search(f"{before} {sentence}") and not _WORK_DATE.search(own))
 
 
 MAX_SPANS = 50  # A word can be repeated hundreds of times. Point allows this many places.
@@ -315,6 +335,10 @@ def check_points(
         if not spans or not ai_point.statement.strip():
             result.rejected += 1
             continue
+        said = text[spans[0].start : spans[0].end]
+        if ai_point.standing == Standing.background and ai_point.kind == Kind.deliverable and (LATER.search(said) or HEDGES.search(said)):
+            # "App, maybe later" is a wish that is still open, so it must stay visible as a question.
+            ai_point = ai_point.model_copy(update={"standing": Standing.undecided})
         if ai_point.standing == Standing.background:
             result.background += spans[:1]
             continue
@@ -338,8 +362,12 @@ def check_points(
         if _ASKS_PRICE.search(asked) and not (numbers_in(quote) or _CAN_SPEND.search(asked) or find_vague(quote)):
             category = Category.other
             ai_point = ai_point.model_copy(update={"category": category})
+        # "Payment stays in cash" is a way to pay, not an amount.
+        if category == Category.budget and _WAY_TO_PAY.search(quote) and not (numbers_in(quote) or _CAN_SPEND.search(quote) or find_vague(quote)):
+            category = Category.other
+            ai_point = ai_point.model_copy(update={"category": category})
         # "Tell me the price by Monday" is a date for our answer, not for the work.
-        if category in (Category.deadline, Category.start_date) and _TELL_US.search(quote) and _ASKS_PRICE.search(sentence_around(text, spans[0])):
+        if category in (Category.deadline, Category.start_date) and _when_to_answer(text, spans[0]):
             category = Category.other
             ai_point = ai_point.model_copy(update={"category": category})
         # A quote that is only a vague word belongs to that word's subject, whatever the AI says.
@@ -482,6 +510,9 @@ _HOSTING = re.compile(
 )
 
 
+_PHONE_KIND = re.compile(r"\b(?:android|iphones?|ipads?|ios|play store|app store)\b", re.I)
+
+
 def _only_domain(point: Point) -> bool:
     """"You will buy the domain" settles the web address. It does not say where the site is hosted."""
     text = f"{point.statement} {point.quote or ''}"
@@ -492,19 +523,27 @@ def answers_subject(point: Point) -> bool:
     """A number of something else, such as "25 products", does not say which pages are needed."""
     if _only_domain(point):
         return False
+    if point.category == Category.hosting and _PHONE_KIND.search(point.quote or "") and not _HOSTING.search(point.quote or ""):
+        return False  # "Android only" says where an app runs, not who hosts it.
     if point.kind == Kind.exclusion:
         return False
     text = f"{point.statement} {point.quote or ''}"
     return point.category != Category.pages or not numbers_in(text) or bool(_PAGE.search(text))
 
 
-def missing_points(points: list[Point], text: str = "") -> list[Point]:
+# "A poster for our online shop" is still a poster, but "design a website" is not, whatever the AI calls it.
+_SURELY_ONLINE = re.compile(r"\b(?:web ?sites?|sites?|apps?|web ?pages?|landing pages?|portal|platform|software)\b|वेबसाइट|साइट|ऐप", re.I)
+_OFFLINE = (Work.design, Work.media, Work.writing)
+_ON_SCREENS = "Which screens are needed"
+
+
+def missing_points(points: list[Point], text: str = "", work: Work | None = None) -> list[Point]:
     covered = {p.category for p in points if answers_subject(p)}
-    if _NOT_ONLINE.search(text) and not _ONLINE.search(text):
+    if (_NOT_ONLINE.search(text) and not _ONLINE.search(text)) or (work in _OFFLINE and not _SURELY_ONLINE.search(text)):
         # A logo has no pages, visitors or hosting, so asking about them would only confuse the client.
         covered |= {Category.pages, Category.features, Category.hosting}
     return [
-        Point(id=f"missing-{c.value}", category=c, statement=text, label=Label.missing,
+        Point(id=f"missing-{c.value}", category=c, statement=_ON_SCREENS if work == Work.app and c == Category.pages else text, label=Label.missing,
               reason="The client did not mention this.")  # fmt: skip
         for c, text in REQUIRED.items()
         if c not in covered
