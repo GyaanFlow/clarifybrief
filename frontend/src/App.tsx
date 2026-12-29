@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Brief } from "./Brief";
 import { PrintedBrief } from "./download";
-import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, save, stillOpen } from "./draft";
+import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, save, splitQuestions, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
@@ -106,8 +106,7 @@ export function App() {
     });
 
   const reply = () => {
-    const shown = draft.showAll ? draft.questions : draft.questions.slice(0, 5);
-    const asked = draft.sent.length ? draft.sent : shown;
+    const asked = draft.sent.length ? draft.sent : splitQuestions(draft).shown;
     return run("reply", () => own ? Promise.resolve(EXAMPLE.reply) : api.readReply(draft.message, draft.points, asked, draft.reply), (r) => {
       update({ proposals: r.proposals, replyRejected: r.rejected });
       setMeaningChecked(r.meaning_checked);
@@ -228,7 +227,7 @@ export function App() {
         {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
         {step === "Questions" && (
           <Questions draft={draft} busy={busy === "builder"} error={errors.builder ?? null} run={builder} go={go} say={say}
-            setShowAll={(showAll) => update({ showAll })} remove={removeQuestion} undoBar={undoBar} setSent={(sent) => { if (!own) update({ sent }); }} />
+            show={update} remove={removeQuestion} undoBar={undoBar} setSent={(sent) => { if (!own) update({ sent }); }} />
         )}
         {step === "Reply" && (
           <Reply draft={draft} example={!!own} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}

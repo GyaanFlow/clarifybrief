@@ -61,10 +61,21 @@ test("questions, Builder Test and Reply Loop", async ({ page }) => {
   const phone = test.info().project.name === "phone";
   const compared = (name: string) => page.getByRole(phone ? "listitem" : "row").filter({ hasText: name });
   await expect(compared("Client can edit the content")).toContainText("Ask first");
+  // Extras stay out of the way, but nothing is dropped.
+  await expect(compared("Online ordering")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Compare all \d+ items$/ }).click();
   await expect(compared("Online ordering")).toContainText("Ask later");
   const box = (await compared("Online ordering").getByText("Ask later").boundingBox())!;
   expect(box.x + box.width, "the result must not be cut off").toBeLessThanOrEqual(page.viewportSize()!.width);
   await expect(page.getByText("These are examples, not the client's words.")).toBeVisible();
+  const cards = page.getByRole("button", { name: /^Remove question: / });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("clarifybrief-draft-1")!).questions.length);
+  await page.getByRole("button", { name: /^Optional extras \(\d+\)$/ }).click();
+  await page.getByRole("button", { name: /^More questions \(\d+\)$/ }).click();
+  await expect(cards).toHaveCount(await saved());
+  await page.getByRole("button", { name: "Hide optional extras" }).click();
+  await page.getByRole("button", { name: "Show only the first five" }).click();
+  await expect(cards).toHaveCount(5);
   await shot(page, "4-questions");
   await page.getByRole("button", { name: "Copy 5 questions" }).click();
   await expect.poll(() => clipboard(page)).toContain("5. ");

@@ -16,6 +16,7 @@ export interface Draft {
   unused: Span[]; // Client words that no point covers, and that the visitor has not dealt with.
   dropped: string[]; // Questions the visitor removed, so that the Builder Test does not bring them back.
   showAll: boolean;
+  showExtras: boolean;
   ticked: string[];
   builder: BuilderTest | null;
   reply: string;
@@ -28,7 +29,7 @@ export interface Draft {
 export interface Change { category: Category; before: string | null; after: string; quote: string | null; answer_to?: string | null }
 
 export const EMPTY: Draft = {
-  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], dropped: [], showAll: false, ticked: [],
+  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], dropped: [], showAll: false, showExtras: false, ticked: [],
   builder: null, reply: "", proposals: null, replyRejected: 0, changes: [],
 };
 
@@ -49,6 +50,15 @@ export function save(draft: Draft) {
   } catch {
     // Private windows can block storage. The app still works, but the draft is not kept.
   }
+}
+
+/** Things that only the fullest plan has are extras. They stay behind their own button, so the important questions stand out. */
+export function splitQuestions({ questions, builder, showAll, showExtras }: Draft) {
+  const later = new Set(builder?.differences.filter((d) => d.result === "Ask later").map((d) => `plan-${d.key}`));
+  const main = questions.filter((q) => !later.has(q.id));
+  const extras = main.length ? questions.filter((q) => later.has(q.id)) : [];
+  const first = main.length ? main : questions;
+  return { main: first, extras, shown: [...(showAll ? first : first.slice(0, 5)), ...(showExtras ? extras : [])] };
 }
 
 const settled = (p: Point) => p.label === "confirmed";

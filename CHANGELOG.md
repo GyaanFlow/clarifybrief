@@ -28,6 +28,7 @@ Changes that users or developers would notice, newest first. The layout follows 
 - New README with real screenshots, diagrams and results, and a privacy page.
 
 ### 🔧 Changed
+- Questions that only the fullest plan raises are now behind "Optional extras", and the Builder Test first compares only what to ask first. Nothing is dropped.
 - Railway needs only the API key. The visitor's address is found by itself there.
 - The backend sends the website compressed, and browsers keep the built files, so a second visit loads faster.
 - The second AI check reads the whole message, so it notices when the client changes or doubts something elsewhere.

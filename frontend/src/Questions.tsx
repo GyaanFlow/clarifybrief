@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { ApiError } from "./api";
-import { type Draft, questionsText } from "./draft";
+import { type Draft, questionsText, splitQuestions } from "./draft";
 import { MAX_QUESTIONS, makeLink } from "./link";
 import type { BuilderTest, Question } from "./types";
 import { AiWork, CopyButton, ErrorBox, Working } from "./ui";
@@ -10,7 +10,7 @@ interface Props {
   busy: boolean;
   error: ApiError | null;
   run: () => void;
-  setShowAll: (on: boolean) => void;
+  show: (what: Partial<Pick<Draft, "showAll" | "showExtras">>) => void;
   remove: (q: Question) => void;
   undoBar: ReactNode;
   setSent: (q: Question[]) => void;
@@ -18,9 +18,9 @@ interface Props {
   say: (s: string) => void;
 }
 
-export function Questions({ draft, busy, error, run, setShowAll, remove, undoBar, setSent, go, say }: Props) {
-  const { questions, showAll, builder } = draft;
-  const shown = showAll ? questions : questions.slice(0, 5);
+export function Questions({ draft, busy, error, run, show, remove, undoBar, setSent, go, say }: Props) {
+  const { questions, showAll, showExtras, builder } = draft;
+  const { main, extras, shown } = splitQuestions(draft);
   const linked = shown.slice(0, MAX_QUESTIONS);
   const [link, setLink] = useState<string | null>(null);
   const wanted = JSON.stringify(linked);
@@ -58,11 +58,18 @@ export function Questions({ draft, busy, error, run, setShowAll, remove, undoBar
               </li>
             ))}
           </ol>
-          {questions.length > 5 && (
-            <button className="btn-text mt-2" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-              {showAll ? "Show only the first five" : `More questions (${questions.length - 5})`}
-            </button>
-          )}
+          <div className="flex flex-wrap gap-x-4">
+            {main.length > 5 && (
+              <button className="btn-text mt-2" onClick={() => show({ showAll: !showAll })} aria-expanded={showAll}>
+                {showAll ? "Show only the first five" : `More questions (${main.length - 5})`}
+              </button>
+            )}
+            {extras.length > 0 && (
+              <button className="btn-text mt-2" onClick={() => show({ showExtras: !showExtras })} aria-expanded={showExtras}>
+                {showExtras ? "Hide optional extras" : `Optional extras (${extras.length})`}
+              </button>
+            )}
+          </div>
           {questions.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
               <CopyButton text={questionsText(shown)} say={say} copied={() => setSent(shown)}>Copy {shown.length} {shown.length === 1 ? "question" : "questions"}</CopyButton>
@@ -100,6 +107,9 @@ export function Questions({ draft, busy, error, run, setShowAll, remove, undoBar
 }
 
 function Plans({ builder }: { builder: BuilderTest }) {
+  const [all, setAll] = useState(false);
+  const first = builder.differences.filter((d) => d.result === "Ask first");
+  const rows = all || !first.length ? builder.differences : first;
   const look: Record<string, string> = { "Ask first": "bg-gap-bg text-gap font-semibold", "Ask later": "bg-ask-bg text-ask font-semibold" };
   return (
     <>
@@ -115,7 +125,7 @@ function Plans({ builder }: { builder: BuilderTest }) {
       {builder.differences.length === 0 ? <p>The three plans have no items to compare.</p> : (
         <>
         <ul className="space-y-3 sm:hidden" aria-label="Plan comparison">
-          {builder.differences.map((d) => (
+          {rows.map((d) => (
             <li key={d.key} className="rounded-lg border border-line p-3">
               <p className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{d.label}</span>
@@ -137,7 +147,7 @@ function Plans({ builder }: { builder: BuilderTest }) {
               </tr>
             </thead>
             <tbody>
-              {builder.differences.map((d) => (
+              {rows.map((d) => (
                 <tr key={d.key} className="border-b border-line">
                   <th scope="row" className="p-2 font-semibold">{d.label}</th>
                   <td className="p-2">{d.smallest}</td><td className="p-2">{d.typical}</td><td className="p-2">{d.fullest}</td>
@@ -147,6 +157,11 @@ function Plans({ builder }: { builder: BuilderTest }) {
             </tbody>
           </table>
         </div>
+        {first.length > 0 && first.length < builder.differences.length && (
+          <button className="btn-text" onClick={() => setAll(!all)} aria-expanded={all}>
+            {all ? "Show only what to ask first" : `Compare all ${builder.differences.length} items`}
+          </button>
+        )}
         </>
       )}
       <AiWork calls={builder.ai_calls} />
