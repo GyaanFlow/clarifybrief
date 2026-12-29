@@ -72,8 +72,9 @@ export function App() {
     });
 
   const reply = () => {
-    const sent = draft.showAll ? draft.questions : draft.questions.slice(0, 5);
-    return run("reply", () => api.readReply(draft.message, draft.points, sent, draft.reply), (r) => {
+    const shown = draft.showAll ? draft.questions : draft.questions.slice(0, 5);
+    const asked = draft.sent.length ? draft.sent : shown;
+    return run("reply", () => api.readReply(draft.message, draft.points, asked, draft.reply), (r) => {
       update({ proposals: r.proposals, replyRejected: r.rejected });
       setMeaningChecked(r.meaning_checked);
       say(`${r.proposals.length} suggested changes`);
@@ -141,7 +142,7 @@ export function App() {
         {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} />}
         {step === "Questions" && (
           <Questions draft={draft} busy={busy === "builder"} error={errors.builder ?? null} run={builder} go={go} say={say}
-            setShowAll={(showAll) => update({ showAll })} setQuestions={(questions) => update({ questions })} />
+            setShowAll={(showAll) => update({ showAll })} setQuestions={(questions) => update({ questions })} setSent={(sent) => update({ sent })} />
         )}
         {step === "Reply" && (
           <Reply draft={draft} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}

@@ -12,6 +12,7 @@ export interface Draft {
   analysis: Analysis | null;
   points: Point[];
   questions: Question[];
+  sent: Question[]; // As the client received them, so that "2. Yes" keeps its meaning after other answers are accepted.
   showAll: boolean;
   ticked: string[];
   builder: BuilderTest | null;
@@ -21,7 +22,7 @@ export interface Draft {
 }
 
 export const EMPTY: Draft = {
-  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], showAll: false, ticked: [],
+  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], showAll: false, ticked: [],
   builder: null, reply: "", proposals: null, replyRejected: 0,
 };
 

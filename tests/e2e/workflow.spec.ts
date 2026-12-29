@@ -124,3 +124,21 @@ test("works with a keyboard only", async ({ page, isMobile }) => {
   await expect(page.getByRole("heading", { name: "What your client said, and did not say" })).toBeVisible();
   await expect(page.locator("main")).toBeFocused();
 });
+
+test("a later reply still uses the question numbers the client received", async ({ page }) => {
+  await analyse(page);
+  await step(page, "Questions");
+  await page.getByRole("button", { name: "Copy 5 questions" }).click();
+  await step(page, "Reply");
+  await expect(page.getByText("Questions you sent (5)")).toBeVisible();
+  const reply = async (text: string) => {
+    await page.getByLabel("Your client's reply").fill(text);
+    const request = page.waitForRequest("**/reply");
+    await page.getByRole("button", { name: "Find changes" }).click();
+    return ((await request).postDataJSON().questions as { id: string }[]).map((q) => q.id);
+  };
+  const first = await reply("Budget is $900.");
+  await page.getByRole("button", { name: "Accept: Budget: $900" }).click();
+  expect(first).toContain("q-missing-budget");
+  expect(await reply("2. Yes")).toEqual(first);
+});

@@ -52,6 +52,15 @@ def find_quote(text: str, quote: str) -> list[Span]:
     ]
 
 
+# "3. Yes": here 3 is the number of a question, not a fact. It can start any line of a reply.
+_LIST_NUMBER = re.compile(r"^[ \t>*-]*(?:q(?:uestion)?\.?\s*)?\d{1,2}\s*[.):](?!\d)", re.I | re.M)
+
+
+def without_list_numbers(text: str) -> str:
+    """The same text with list numbers blanked out, so that no other character moves."""
+    return _LIST_NUMBER.sub(lambda m: " " * len(m.group()), text)
+
+
 _SENTENCE_BREAK = re.compile(r"[.!?](?=\s|$)|\n")
 _CLAUSE_BREAK = re.compile(r"[.!?](?=\s|$)|[\n;,:]|\b(?:but|however|though)\b", re.I)
 

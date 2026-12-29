@@ -1,7 +1,8 @@
 import pytest
-from clarify.models import AiPoint, Category, Label
+from clarify.models import AiPoint, Category, Label, Question
+from clarify.questions import repeated_in
 from clarify.rules import (
-    CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in,
+    CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in, value_of,
 )  # fmt: skip
 from clarify.text import find_quote, mask_contacts
 from clarify.words import find_vague
@@ -149,3 +150,60 @@ def test_contacts_are_hidden_without_moving_text():
 def test_numbers():
     assert numbers_in("50k") == numbers_in("50,000") == {50000.0}
     assert numbers_in("two pages by the 20th") == {2.0, 20.0}
+
+
+STYLE = Question(id="q-p2", text="You wrote “modern”. Can you send links to two examples whose style you like?")
+GALLERY = Question(id="plan-gallery", text="Do you want a photo gallery?", options=["Yes", "No", "Not decided yet"])
+
+
+def from_reply(reply, statement, quote, questions=(), category="features"):
+    checked = check_points(
+        reply, [AiPoint(category=category, statement=statement, quote=quote, kind="detail")], source="reply",
+        repeated=repeated_in(reply, list(questions)),
+    )  # fmt: skip
+    return checked.points[0].label if checked.points else "rejected"
+
+
+@pytest.mark.parametrize(
+    ("reply", "statement", "quote"),
+    [
+        ("1. You wrote \"modern\". Can you send links to two examples whose style you like?\nLater", "Two examples",
+         "two examples whose style you like"),
+        ("Can you send links to two examples whose style you like? Later", "Two examples", "two examples"),
+        ("2. Do you want a photo gallery?\n   a) Yes\n   b) No\n   c) Not decided yet", "A gallery", "2. Do you want a photo gallery?"),
+        ("2. Do you want a photo gallery?\n   a) Yes\n   b) No\n   c) Not decided yet", "A gallery", "a) Yes"),
+        ("2. Do you want a photo gallery? Yes / No / Not decided yet", "A gallery", "Yes"),
+        ("2.\n3. ok", "A gallery", "2."),
+    ],
+)  # fmt: skip
+def test_our_own_question_is_not_the_clients_word(reply, statement, quote):
+    assert from_reply(reply, statement, quote, [STYLE, GALLERY]) == "rejected"
+
+
+@pytest.mark.parametrize(
+    ("reply", "statement", "quote"),
+    [
+        ("2. Do you want a photo gallery?\nYes", "A photo gallery", "Yes"),
+        ("2. Do you want a photo gallery? Yes please", "A photo gallery", "Do you want a photo gallery? Yes please"),
+        ("2. Yes", "A photo gallery", "2. Yes"),
+        ("1. Rs 50,000", "The budget is Rs 50,000", "1. Rs 50,000"),
+        ("1. 12 pages", "There are 12 pages", "1. 12 pages"),
+        ("We need 3 pages", "There are 3 pages", "3 pages"),
+    ],
+)
+def test_real_answers_still_count(reply, statement, quote):
+    assert from_reply(reply, statement, quote, [STYLE, GALLERY]) == Label.confirmed
+
+
+@pytest.mark.parametrize("quote", ["3. Yes", "3) Yes", "Q3. Yes", "3: Yes"])
+def test_a_list_number_is_not_a_fact(quote):
+    assert from_reply(quote, "There are 3 editor accounts", quote) == Label.unclear
+
+
+def test_a_list_number_does_not_make_a_conflict():
+    (point,) = check_points(
+        "2. by 20 March", [AiPoint(category="deadline", statement="By 20 March", quote="2. by 20 March", kind="detail")],
+        source="reply",
+    ).points  # fmt: skip
+    assert point.label == Label.confirmed
+    assert value_of(point) == value_of(label(BAKERY, "deadline", "By 20 March", "by 20 March"))
