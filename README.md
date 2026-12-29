@@ -4,51 +4,99 @@ Turns vague client requests into clear, evidence-backed project briefs, and asks
 
 An entry for the CodeOfDuty Hackathon. The project was called **BriefReady** in its earlier planning documents.
 
-> **Status:** planning. This repository holds only the project structure. Product code will be added when the official build window opens.
-
 ## The problem
 
 Clients often send short requests such as "Build a modern website quickly". The freelancer has to guess the rest, and the two sides find out late that they expected different things.
 
-## What it will do
+## What it does
 
-- Turn one pasted request into a brief that can be edited and copied.
-- Label each point **Confirmed**, **Unclear** or **Missing**, with the client's own words beside the first two.
-- Flag vague words such as "modern" or "ASAP".
-- Build a deliverables checklist from confirmed points only, and mark the rest "To be confirmed".
-- Suggest a short, prioritised list of questions for the client.
+1. **Paste** one client message.
+2. **Review** each point beside the original message. It is labelled **Confirmed**, **Unclear** or **Missing**, and selecting it highlights the client's words.
+3. **Edit** the brief and the deliverables checklist. Your changes are marked "Added by you".
+4. **Ask** a short, ranked list of questions that is ready to copy.
+5. **Update** the brief from the client's reply, one accepted change at a time.
 
-The main rule is that a guess is never presented as a fact.
+The main rule: **the AI may suggest, but only our code can mark a point Confirmed.** A guess becomes a question, never a fact.
 
-## Planned stack
+### Our three improvements
 
-| Part | Choice |
+- **Builder Test.** Claude plans the smallest, a typical and the fullest project that the client's words allow. Our code compares the plans, and the differences become questions.
+- **Easy-to-answer questions.** At most five show first, in plain words, with options such as "Not decided yet".
+- **Reply Loop.** Each change from the client's reply must quote that reply and pass the same checks. A contradiction is shown, never decided for you.
+
+## How a label is decided
+
+Code in [`backend/clarify/rules.py`](backend/clarify/rules.py) checks every suggestion:
+
+1. The quote must be in the message. Only letter case, spaces, and quote mark and dash styles are ignored.
+2. Every number, date and currency in the point must be in the quote.
+3. Vague words ("modern", "ASAP") and doubt words ("maybe", "around") make a point Unclear.
+4. "No blog" is saved as not included, never as a task.
+5. Two different deadlines or budgets are both Unclear.
+6. A second AI check can lower a label, but never raise one.
+
+A fixed list then finds what is Missing, whatever the AI says.
+
+## Small model first
+
+To save tokens, the smallest Claude model answers first. Ordinary code then looks for problems it can prove: invented quotes, changed numbers, facts that were left out, or an unusable answer. Only then does the next larger model try, and the answer with the fewest problems is kept. The website shows which models were used. See [`ai.py`](backend/clarify/ai.py) and [`quality.py`](backend/clarify/quality.py).
+
+## Run it on your computer
+
+You need Python 3.13, Node.js 22.12 or newer, and a [Claude API key](https://platform.claude.com/keys/api-keys).
+
+Copy `.env.example` to `.env` and put your key after `ANTHROPIC_API_KEY=`. Git ignores `.env`, so never put a real key in any other file. Then run:
+
+```
+cd frontend
+npm ci
+npm run build
+cd ../backend
+pip install -r requirements.txt
+python -m clarify
+```
+
+Open http://127.0.0.1:8000. To change the website with live reload, keep the backend running and use `npm run dev` in `frontend/`.
+
+## Tests
+
+None of these need an API key.
+
+```
+pip install -r backend/requirements-dev.txt
+python -m pytest tests/backend
+cd frontend
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+## Put it online
+
+The [`Dockerfile`](Dockerfile) builds one service that serves both the website and the API. [`render.yaml`](render.yaml) sets it up on Render: create a new Blueprint from this repository and enter the API key when asked. A free Render service sleeps when nobody visits, and the website tells the visitor while it wakes up.
+
+## Privacy and limits
+
+- Messages are not stored or logged on the server. The draft stays in the visitor's browser.
+- Email addresses and phone numbers are hidden before the text goes to Claude.
+- The server limits message length, requests per visitor and AI calls per day.
+- A real quote can still be misread, so the quote always stays beside the point. Check the draft before sending it.
+- Only English is supported. Other languages show a warning.
+
+## Built with
+
+| Part | Tools |
 | --- | --- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Backend | Python, FastAPI, Pydantic |
-| AI | Claude API |
-| Tests | pytest, Playwright |
-
-## Repository layout
-
-| Folder | Contents |
-| --- | --- |
-| [`frontend/`](frontend/) | Website |
-| [`backend/`](backend/) | API, Claude calls and label rules |
-| [`tests/`](tests/) | Automated tests and sample requests |
-| [`docs/`](docs/) | Project documentation |
-
-## Setup
-
-There is nothing to run yet. Install and run steps will be added with the first code.
-
-Settings are listed in [`.env.example`](.env.example). Copy it to `.env` and put your own key there. Git ignores `.env`, so never put a real key in any other file.
+| Website | React, TypeScript, Vite, Tailwind CSS |
+| Backend | Python, FastAPI, Pydantic, Uvicorn |
+| AI | Claude API and the Anthropic Python library |
+| Tests | pytest, Playwright, GitHub Actions |
 
 ## AI and third-party disclosure
 
-- Claude (Anthropic) helped research and draft the project proposal, and helped create this repository structure and README.
-- The product will use the Claude API.
-- AI coding tools, templates and libraries used during the build will be listed here.
+- Claude (Anthropic) helped research and draft the project proposal, and helped write the code, tests and documentation in this repository.
+- The product uses the Claude API.
+- The libraries used are listed above and in `backend/requirements.txt` and `frontend/package.json`.
 
 ## License
 

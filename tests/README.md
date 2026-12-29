@@ -1,3 +1,6 @@
 # Tests
 
-Automated tests and the sample client requests will live here. Sample requests must be written by the team and contain no real client data.
+- `backend/`: rules, API, failures and the model ladder, with a stand-in for Claude.
+- `e2e/`: the whole workflow in a browser, on computer and phone sizes.
+
+Sample requests are invented and contain no real client data.

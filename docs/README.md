@@ -1,3 +1,3 @@
 # Docs
 
-Project documentation will live here, such as test results and known limits.
+Project documentation lives here, such as test results and known limits.

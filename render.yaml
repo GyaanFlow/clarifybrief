@@ -1,0 +1,12 @@
+# Render Blueprint. Render asks for the API key when you create the service, and it is never stored here.
+services:
+  - type: web
+    name: clarifybrief
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
