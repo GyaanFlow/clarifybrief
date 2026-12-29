@@ -33,6 +33,7 @@ export function Drafts({ open, busy, rename, resume, start, change, remove }: Pr
           <>
             <label className="mt-3 grid gap-1 font-semibold">Name
               <input className="field py-2 font-normal" value={open.name} maxLength={60} placeholder={nameOf(open)} onChange={(e) => rename(e.target.value)} />
+              <span className="text-sm font-normal text-soft">Also used to name the Word file.</span>
             </label>
             <p className="mt-2 text-soft">{stateOf(open)}</p>
           </>

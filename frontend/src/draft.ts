@@ -16,6 +16,7 @@ export interface Draft {
   analysis: Analysis | null;
   points: Point[];
   questions: Question[];
+  sentLists: SentList[]; // Every list that was copied for the client, because the answers may be to an earlier one.
   sent: Question[]; // As the client received them, so that "2. Yes" keeps its meaning after other answers are accepted.
   unused: Span[]; // Client words that no point covers, and that the visitor has not dealt with.
   rewritten: Record<string, Pick<Question, "text" | "options">>; // The visitor's own wording, so that the Builder Test keeps it.
@@ -26,6 +27,7 @@ export interface Draft {
   builder: BuilderTest | null;
   reply: string;
   proposals: Proposal[] | null;
+  replyRead: string; // The reply that the last proposals came from.
   replyRejected: number;
   changes: Change[];
   after: "reply" | "later"; // Which half of the last step is open.
@@ -34,17 +36,20 @@ export interface Draft {
   decided: Record<string, "added" | "left">;
   cost: string;
   extraTime: string;
+  typing: Record<string, string>; // Lines that are not saved yet, so that opening another step does not lose them.
 }
+
+export interface SentList { at: string; questions: Question[] }
 
 /** One accepted change from a client's reply. */
 export interface Change { category: Category; before: string | null; after: string; quote: string | null; answer_to?: string | null }
 
 export const EMPTY: Draft = {
-  id: "", name: "", step: "Paste", text: "", message: "", me: null, analysis: null, points: [], questions: [], sent: [], unused: [], rewritten: {}, dropped: [], showAll: false, showExtras: false, ticked: [],
-  builder: null, reply: "", proposals: null, replyRejected: 0, changes: [], after: "reply", later: "", scope: null, decided: {}, cost: "", extraTime: "",
+  id: "", name: "", step: "Paste", text: "", message: "", me: null, analysis: null, points: [], questions: [], sentLists: [], sent: [], unused: [], rewritten: {}, dropped: [], showAll: false, showExtras: false, ticked: [],
+  builder: null, reply: "", proposals: null, replyRead: "", replyRejected: 0, changes: [], after: "reply", later: "", scope: null, decided: {}, cost: "", extraTime: "", typing: {},
 };
 
-const KEY = "clarifybrief-draft-1";
+export const KEY = "clarifybrief-draft-1";
 
 export function load(): Draft {
   try {
@@ -54,13 +59,38 @@ export function load(): Draft {
   }
 }
 
-export function save(draft: Draft) {
+/** False means that the browser refused, for example in a private window. The app still works, but the draft is not kept. */
+export function save(draft: Draft): boolean {
   try {
     if (draft.text || draft.analysis) localStorage.setItem(KEY, JSON.stringify(draft));
     else localStorage.removeItem(KEY);
+    return true;
   } catch {
-    // Private windows can block storage. The app still works, but the draft is not kept.
+    return false;
   }
+}
+
+/** Whether a new check of the message would throw away something that the visitor did. */
+export function hasWork(d: Draft): boolean {
+  if (!d.analysis) return false;
+  return JSON.stringify([d.points, d.questions, d.unused]) !== JSON.stringify([d.analysis.points, d.analysis.questions, d.analysis.unused ?? []])
+    || !!(d.builder || d.sent.length || d.changes.length || d.ticked.length || d.reply.trim() || d.later.trim() || Object.values(d.typing).some((t) => t.trim()));
+}
+
+const asSent = (list: Question[]) => JSON.stringify(list.map((q) => [q.text, q.options]));
+/** Remembers a copied list once, however often it is copied. */
+export function markSent(d: Draft, questions: Question[]): Partial<Draft> {
+  const before = d.sentLists.length || !d.sent.length ? d.sentLists : [{ at: "", questions: d.sent }]; // A draft from an older version.
+  const known = before.some((l) => asSent(l.questions) === asSent(questions));
+  return { sent: questions, sentLists: known ? before : [...before, { at: new Date().toISOString(), questions }].slice(-10) };
+}
+export const isSent = (d: Draft, l: SentList) => asSent(l.questions) === asSent(d.sent);
+
+/** Changes from a new reply join the ones that still wait. Reading the same reply again, or a longer version of it, replaces them. */
+export function joinProposals(d: Draft, fresh: Proposal[], reply: string): Proposal[] {
+  const run = Date.now().toString(36);
+  const again = !d.replyRead || reply.includes(d.replyRead);
+  return [...(again ? [] : d.proposals ?? []), ...fresh.map((p) => ({ ...p, id: `${run}-${p.id}` }))];
 }
 
 /** Things that only the fullest plan has are extras. They stay behind their own button, so the important questions stand out. */
@@ -204,18 +234,30 @@ export function named(p: Point): string {
   return p.category === "other" || p.statement.toLowerCase().startsWith(name.toLowerCase()) ? p.statement : `${name}: ${p.statement}`;
 }
 
+const VERBS: Record<string, string> = {
+  will: "will", can: "can", must: "must", may: "may", should: "should", has: "have", is: "are", does: "do", sends: "send", provides: "provide",
+  supplies: "supply", writes: "write", gives: "give", shares: "share", takes: "take", makes: "make", brings: "bring", approves: "approve", pays: "pay",
+  buys: "buy", owns: "own", wants: "want", needs: "need", handles: "handle", uploads: "upload", updates: "update", edits: "edit", manages: "manage",
+};
+/** Our lines speak about the client. In a message to the client they must say "you". Other wording stays, such as "client portal". */
+export const toClient = (statement: string) => statement
+  .replace(/^(?:the )?client (\w+)/i, (all, verb: string) => (Object.hasOwn(VERBS, verb) ? `You ${VERBS[verb]}` : all))
+  .replace(/^(?:the )?client['’]s\b/i, "Your")
+  .replace(/\bthe client['’]s\b/gi, "your")
+  .replace(/\bthe client(?=[.,;]|$)/gi, "you");
+
 export function confirmText(points: Point[]): string {
   const s = sections(points);
-  const rows = (list: Point[]) => list.map((p) => `- ${p.statement}`);
+  const rows = (list: Point[]) => list.map((p) => `- ${toClient(p.statement)}`);
   const part = (title: string, list: string[]) => (list.length ? `${title}\n${list.join("\n")}` : "");
   return [
     "Hi! Before I start, please check that I understood you correctly.",
     part("Goal:", rows(s.goal)),
     part("I will make:", rows(s.deliverables)),
     part("Details:", rows(s.details)),
-    part("You will provide:", rows(s.client)),
+    part("From you:", rows(s.client)),
     part("Not included:", rows(s.excluded)),
-    part("Still open:", s.open.map((p) => (p.label === "missing" ? `- ${CATEGORY_NAME[p.category]}` : `- ${named(p)}`))),
+    part("Still open:", s.open.map((p) => (p.label === "missing" ? `- ${CATEGORY_NAME[p.category]}` : `- ${toClient(named(p))}`))),
     "Is anything wrong or missing? Please reply with any changes.",
   ].filter(Boolean).join("\n\n");
 }

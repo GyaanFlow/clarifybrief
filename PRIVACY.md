@@ -7,6 +7,7 @@ What happens to a client's message in ClarifyBrief. The server has no database a
 | The message and the client's reply | Our server, then the Claude API with email addresses and phone numbers hidden | Our server does not store or log them. Anthropic says it normally deletes API data within 30 days and does not train on it by default |
 | The drafts, one for each client | Only the visitor's browser (`localStorage`) | Until the visitor deletes them under **Your drafts** or clears the browser's data. On a shared computer, delete them before leaving |
 | The questions in an answer link | Inside the link itself, after the `#`. Browsers do not send that part to a server | As long as someone has the link |
+| The client's answers on an answer page | Only the client's own browser (`localStorage`), until the client copies or shares them | Until the client deletes them on that page, or opens an answer link more than 30 days later |
 | Request logs | Our server and its host: a random request ID, the route, the status and the time taken. For AI calls, the model and the number of tokens | Set by the host |
 | The visitor's network address | Our server's memory, to limit requests | Until the server restarts at the latest |
 

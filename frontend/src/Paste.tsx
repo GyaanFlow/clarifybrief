@@ -32,10 +32,12 @@ interface Props {
   chosen: (me: string[] | null) => void;
   example: boolean;
   openExample: () => void;
+  stop: () => void;
   children: ReactNode; // What went wrong.
 }
 
-export function Paste({ text, busy, setText, submit, people, chosen, example, openExample, children }: Props) {
+export function Paste({ text, busy, setText, submit, people, chosen, example, openExample, stop, children }: Props) {
+  const [before, setBefore] = useState<string | null>(null); // The visitor's text, after a sample took its place.
   const over = text.length > MAX_CONVERSATION;
   return (
     <section aria-labelledby="paste-title" className="on-ink flex-1 bg-ink text-white">
@@ -55,25 +57,31 @@ export function Paste({ text, busy, setText, submit, people, chosen, example, op
             <textarea
               id="message" className="field words mt-2 h-48 resize-y text-lg leading-relaxed sm:h-56" value={text} disabled={busy} readOnly={example}
               placeholder="Paste one message here, or a whole chat" aria-describedby="message-help"
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => { setBefore(null); setText(e.target.value); }}
             />
             <p id="message-help" className={`mt-1 text-sm ${over ? "font-semibold text-gap" : "text-soft"}`}>
               {text.length.toLocaleString()} of {(text.length > MAX ? MAX_CONVERSATION : MAX).toLocaleString()} characters
               {text.length > MAX && !over && " for a conversation"}
               {over && ". Please shorten the message."}
             </p>
+            {before !== null && !busy && (
+              <p role="status" className="mt-2 flex flex-wrap items-center gap-x-1 rounded-lg bg-ask-bg px-3 py-1 text-ask">
+                Your own text was replaced. <button type="button" className="btn-text" onClick={() => { setText(before); setBefore(null); }}>Bring it back</button>
+              </p>
+            )}
             {people.length > 0 && !example && <WhoIsWho key={people.map((p) => p.name).join()} people={people} busy={busy} chosen={chosen} />}
             <div className={people.length > 0 && !example ? "hidden" : "mt-3 grid gap-3 sm:grid-cols-2"}>
               <button className="btn-main min-h-12 text-lg" disabled={busy || over || !text.trim()} onClick={submit}>Check this message</button>
               {!example && <button className="btn-plain min-h-12" onClick={openExample}>See a finished example</button>}
             </div>
+            {busy && <button type="button" className="btn-text mt-2" onClick={stop}>Cancel</button>}
             <div className="mt-4 empty:hidden">{children}</div>
             {!example && <div className="mt-5 border-t border-line pt-4">
               <p className="text-sm text-soft">Or try an invented message:</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {SAMPLES.map((s) => (
                   <button key={s.name} className="min-h-11 rounded-lg bg-paper px-3 py-2 text-left text-sm leading-tight font-semibold transition-colors enabled:hover:bg-line disabled:opacity-60"
-                    disabled={busy} onClick={() => setText(s.text)}>{s.name}</button>
+                    disabled={busy} onClick={() => { if (text.trim() && !SAMPLES.some((x) => x.text === text)) setBefore(text); setText(s.text); }}>{s.name}</button>
                 ))}
               </div>
             </div>}

@@ -3,12 +3,12 @@ import * as api from "./api";
 import { Brief } from "./Brief";
 import { Drafts } from "./Drafts";
 import { PrintedBrief } from "./download";
-import { type Draft, EMPTY, MAX, STEPS, type Step, accept, addExtra, addedPoint, askAbout, changeOf, load, mergeQuestions, ownQuestion, save, splitQuestions, stillOpen } from "./draft";
+import { type Draft, EMPTY, KEY, MAX, STEPS, type Step, accept, addExtra, addedPoint, askAbout, changeOf, hasWork, joinProposals, load, markSent, mergeQuestions, ownQuestion, save, splitQuestions, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { ReviewLoading } from "./Loading";
 import { Footer, InfoPage, Menu, PAGES, usePage } from "./Pages";
 import { Paste } from "./Paste";
-import { type Project, forget, isBlank, keep, nameOf } from "./projects";
+import { type Project, forget, isBlank, keep, nameOf, newId } from "./projects";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
 import { ScopeGuard } from "./ScopeGuard";
@@ -17,7 +17,7 @@ import type { Person, Point, Proposal, Question, ScopeItem, Span } from "./types
 import { Brand, ErrorBox, UndoBar } from "./ui";
 
 type Job = "people" | "analyze" | "builder" | "reply" | "scope";
-interface Removed { what: string; focus: string; before: Draft; after: Draft }
+interface Removed { verb: "Removed" | "Accepted" | "Rejected"; what: string; focus: string; before: Draft; after: Draft }
 
 const barButton = "min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-mist transition-colors enabled:hover:bg-ink-2 enabled:hover:text-white disabled:invisible md:text-base";
 
@@ -36,12 +36,50 @@ export function App() {
   const [own, setOwn] = useState<Draft | null>(null);
   // True just after a review arrives, so that its highlights are drawn once and not on every visit.
   const [fresh, setFresh] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  const [copy, setCopy] = useState(""); // The name of the brief that was put aside when its message was checked again.
   const main = useRef<HTMLElement>(null);
+  const adopted = useRef<Draft | null>(null); // Came from another tab, so this tab must not send it back.
   // Answers that arrive after "Start again" must not bring the old draft back.
   const round = useRef(0);
 
   const update = useCallback((change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change })), []);
-  useEffect(() => { if (!own) { save(draft); keep(draft); } }, [draft, own]);
+  useEffect(() => {
+    if (own || adopted.current === draft) return;
+    const open = save(draft);
+    setUnsaved(!(draft.id ? keep(draft) && open : open));
+  }, [draft, own]);
+
+  // Two tabs share one browser, and each one saves its open draft. Neither may overwrite the other's work.
+  useEffect(() => {
+    const other = (e: StorageEvent) => {
+      if (e.key !== KEY || !e.newValue || own || busy || isBlank(draft)) return;
+      const next = load();
+      if (next.id === draft.id && (draft.id || (next.message === draft.message && next.text === draft.text))) {
+        adopted.current = { ...next, step: draft.step };
+        setDraft(adopted.current);
+      } else if (!draft.id) update({ id: newId() }); // Now it has its own place under "Your drafts".
+    };
+    addEventListener("storage", other);
+    return () => removeEventListener("storage", other);
+  }, [draft, own, busy, update]);
+
+  // The Back button of a phone goes to the last step, and does not leave the app.
+  useEffect(() => {
+    if (!location.hash.startsWith("#/")) history.replaceState({ step: draft.step, example: false }, "");
+  }, []);
+  useEffect(() => {
+    const back = (e: PopStateEvent) => {
+      if (!e.state?.step || location.hash.startsWith("#/")) return;
+      if (busy === "analyze") stop();
+      if (own && !e.state.example) return closeExample(false);
+      setFresh(false);
+      if (draft.points.length && STEPS.includes(e.state.step)) update({ step: e.state.step });
+      toTop();
+    };
+    addEventListener("popstate", back);
+    return () => removeEventListener("popstate", back);
+  });
 
   useEffect(() => {
     // A free server sleeps when nobody visits, so wake it before it is needed.
@@ -63,9 +101,23 @@ export function App() {
 
   function go(step: Step) {
     setFresh(false);
-    leavePage();
+    visit(step);
     update({ step });
     toTop();
+  }
+
+  /** Adds a place for the Back button to return to. */
+  function visit(to: Step, example = !!own) {
+    const state = { step: to, example };
+    if (location.hash.startsWith("#/")) leavePage(state);
+    else if (history.state?.step !== to || history.state?.example !== example) history.pushState(state, "");
+  }
+
+  function stop() {
+    api.stop();
+    round.current += 1;
+    setBusy(null);
+    say("Stopped");
   }
 
   async function run<T>(job: Job, work: () => Promise<T>, done: (result: T) => void, next = false) {
@@ -85,7 +137,7 @@ export function App() {
   }
 
   function openExample() {
-    leavePage();
+    visit("Review", true);
     round.current += 1; // An answer that is still on its way belongs to the visitor's draft, not to the example.
     setBusy(null);
     setErrors({});
@@ -99,8 +151,9 @@ export function App() {
     toTop();
   }
 
-  function closeExample() {
+  function closeExample(fromButton = true) {
     if (!own) return;
+    if (fromButton) visit(own.analysis ? own.step : "Paste", false);
     round.current += 1;
     setBusy(null);
     setErrors({});
@@ -126,13 +179,18 @@ export function App() {
   const analyze = (me: string[] | null, next = false) => {
     if (!own) toTop(); // The loading screen takes the place of the form.
     return run("analyze", () => own ? Promise.resolve(EXAMPLE.analysis) : api.analyze(draft.text, me), (analysis) => {
+      // The new brief takes the place of the old one, so the visitor's work in the old one is put aside first.
+      const old = { ...draft, id: newId(), text: draft.message, name: `${nameOf(draft).slice(0, 40)} (before new check)` };
+      const worked = !own && hasWork(draft);
+      if (worked && !keep(old) && !window.confirm("Your browser cannot keep a copy of your changed brief. Replace it with the new check?")) return;
+      setCopy(worked ? old.name : "");
       setErrors({});
       setPeople([]);
       setSelected(null);
       const found = analysis.points.length > 0;
       setDraft({ ...(own ? exampleDraft() : { ...EMPTY, id: draft.id, name: draft.name }), text: draft.text, message: draft.text, me, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
       say(found ? "Review ready" : (analysis.notice ?? ""));
-      if (found && !location.hash.startsWith("#/")) { setFresh(true); toTop(); } // Never moves someone who is reading a page.
+      if (found && !location.hash.startsWith("#/")) { setFresh(true); visit("Review"); toTop(); } // Never moves someone who is reading a page.
     }, next);
   };
 
@@ -145,7 +203,7 @@ export function App() {
   const reply = () => {
     const asked = draft.sent.length ? draft.sent : splitQuestions(draft).shown;
     return run("reply", () => own ? Promise.resolve(EXAMPLE.reply) : api.readReply(draft.message, draft.me, draft.points, asked, draft.reply), (r) => {
-      update({ proposals: r.proposals, replyRejected: r.rejected });
+      setDraft((d) => ({ ...d, proposals: joinProposals(d, r.proposals, draft.reply), replyRead: draft.reply, replyRejected: r.rejected }));
       setMeaningChecked(r.meaning_checked);
       say(`${r.proposals.length} suggested changes`);
     });
@@ -153,11 +211,16 @@ export function App() {
 
   const setPoints = (points: Point[]) => setDraft((d) => ({ ...d, points, questions: stillOpen(d.questions, points) }));
 
+  const type = useCallback((key: string, text: string | null) => setDraft((d) => {
+    const { [key]: _, ...typing } = d.typing;
+    return { ...d, typing: text === null ? typing : { ...typing, [key]: text } };
+  }), []);
+
   /** One step of undo. `focus` is the button to return to after an undo. */
   function remove(what: string, focus: string, change: Partial<Draft>) {
     const after = { ...draft, ...change };
     setDraft(after);
-    setRemoved({ what, focus, before: draft, after });
+    setRemoved({ verb: "Removed", what, focus, before: draft, after });
     say(`Removed: ${what}`);
   }
   const removePoint = (p: Point) => {
@@ -189,27 +252,29 @@ export function App() {
   }
 
   function undo({ what, focus, before }: Removed) {
-    update({ points: before.points, questions: before.questions, ticked: before.ticked, dropped: before.dropped, unused: before.unused });
+    update({ points: before.points, questions: before.questions, ticked: before.ticked, dropped: before.dropped, unused: before.unused,
+      proposals: before.proposals, changes: before.changes, decided: before.decided });
     setRemoved(null);
     say(`Restored: ${what}`);
     requestAnimationFrame(() => document.getElementById(focus)?.focus());
   }
   // Any later change to these lists ends the undo, so it can never overwrite newer work.
-  const canUndo = removed && (["points", "questions", "ticked", "unused"] as const).every((k) => draft[k] === removed.after[k]);
-  const undoBar = canUndo && (
-    <UndoBar key={removed.focus} what={removed.what} undo={() => undo(removed)}
+  const canUndo = removed && (["points", "questions", "ticked", "unused", "proposals", "changes", "decided"] as const).every((k) => draft[k] === removed.after[k]);
+  // An accepted or rejected change is undone where it was decided, and not on another step.
+  const undoBar = canUndo && (removed.verb === "Removed") === (draft.step !== "Reply") && (
+    <UndoBar key={removed.focus} what={removed.what} verb={removed.verb} quiet={removed.verb !== "Removed"} undo={() => undo(removed)}
       close={() => { setRemoved(null); main.current?.focus({ preventScroll: true }); }} />
   );
 
   function decide(p: Proposal, yes: boolean) {
-    setDraft((d) => {
-      const points = yes ? accept(d.points, p) : d.points;
-      return { ...d, points, questions: stillOpen(d.questions, points), proposals: (d.proposals ?? []).filter((x) => x.id !== p.id),
-        changes: yes ? [...d.changes, changeOf(d.points, p)] : d.changes };
-    });
+    const points = yes ? accept(draft.points, p) : draft.points;
+    const after = { ...draft, points, questions: stillOpen(draft.questions, points), proposals: (draft.proposals ?? []).filter((x) => x.id !== p.id),
+      changes: yes ? [...draft.changes, changeOf(draft.points, p)] : draft.changes };
+    setDraft(after);
+    setRemoved({ verb: yes ? "Accepted" : "Rejected", what: p.after.statement, focus: `accept-${p.id}`, before: draft, after });
     say(yes ? "Accepted" : "Rejected");
     // The button that was pressed is gone, so keyboard users continue at the next change.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>("#changes button")?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("#changes li button, #changes .btn-main")?.focus({ preventScroll: true }));
   }
 
   /** Scope Guard compares with the brief as it is now, so the visitor's own lines count too. */
@@ -221,11 +286,11 @@ export function App() {
 
   function decideExtra(item: ScopeItem, yes: boolean) {
     const change = addExtra(item);
-    setDraft((d) => {
-      const points = yes ? accept(d.points, change) : d.points;
-      return { ...d, points, questions: stillOpen(d.questions, points), decided: { ...d.decided, [item.id]: yes ? "added" : "left" },
-        changes: yes ? [...d.changes, changeOf(d.points, change)] : d.changes };
-    });
+    const points = yes ? accept(draft.points, change) : draft.points;
+    const after: Draft = { ...draft, points, questions: stillOpen(draft.questions, points), decided: { ...draft.decided, [item.id]: yes ? "added" : "left" },
+      changes: yes ? [...draft.changes, changeOf(draft.points, change)] : draft.changes };
+    setDraft(after);
+    setRemoved({ verb: yes ? "Accepted" : "Rejected", what: item.after.statement, focus: `accept-${item.id}`, before: draft, after });
     say(yes ? "Added to the brief" : "Left out");
   }
 
@@ -241,18 +306,19 @@ export function App() {
     setRemoved(null);
     setMeaningChecked(true);
     setFresh(false);
+    setCopy("");
     setOwn(null);
     setDraft(next);
     say(words);
   }
 
   /** Saves the open draft before another one takes its place. */
-  const park = () => isBlank(mine) || keep({ ...mine, id: mine.id || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` });
+  const park = () => isBlank(mine) || keep({ ...mine, id: mine.id || newId() });
 
   function startNew(): boolean {
     if (!park()) return false;
     show(EMPTY, "Draft saved. New draft opened");
-    leavePage();
+    visit("Paste", false);
     toTop();
     return true;
   }
@@ -260,7 +326,7 @@ export function App() {
   function changeTo({ draft: next }: Project): boolean {
     if (!park()) return false;
     show(next, `Opened: ${nameOf(next)}`);
-    leavePage();
+    visit(next.step, false);
     toTop();
     return true;
   }
@@ -286,9 +352,9 @@ export function App() {
   }, [reading]);
 
   useEffect(() => {
-    const name = page === "lost" ? "Page not found" : page ? PAGES[page].title : step === "Paste" ? "" : step;
+    const name = page === "lost" ? "Page not found" : page ? PAGES[page].title : step === "Paste" ? "" : draft.name.trim() && !own ? `${step}, ${draft.name.trim()}` : step;
     document.title = name ? `${name}: ClarifyBrief` : "ClarifyBrief: know what your client actually said";
-  }, [page, step]);
+  }, [page, step, draft.name, own]);
   useEffect(() => {
     if (page) toTop();
   }, [page]);
@@ -315,7 +381,7 @@ export function App() {
             </ol>
           </nav>
           <div className="flex shrink-0 items-center">
-            {page ? null : own ? <button className={barButton} onClick={closeExample}>Close<span className="max-[400px]:sr-only sm:max-lg:sr-only"> the example</span></button>
+            {page ? null : own ? <button className={barButton} onClick={() => closeExample()}>Close<span className="max-[400px]:sr-only sm:max-lg:sr-only"> the example</span></button>
               : <a className={`${barButton} flex items-center`} href="#/drafts">Drafts</a>}
             <Menu />
           </div>
@@ -324,7 +390,7 @@ export function App() {
 
       <main id="main" ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {page ? <div key={page} className="wrap enter flex-1 py-6 sm:py-10">{page === "drafts"
-          ? <Drafts open={mine} busy={!!busy} rename={(name) => (own ? setOwn({ ...own, name }) : update({ name }))} resume={() => { if (own) closeExample(); leavePage(); toTop(); }}
+          ? <Drafts open={mine} busy={!!busy} rename={(name) => (own ? setOwn({ ...own, name }) : update({ name }))} resume={() => { if (own) closeExample(); else visit(step); toTop(); }}
               start={startNew} change={changeTo} remove={removeDraft} />
           : <InfoPage page={page} start={() => go(step)} example={own ? null : openExample} />}</div> : <>
         {own && (
@@ -335,11 +401,18 @@ export function App() {
             </p>
           </div>
         )}
+        {unsaved && !own && <p role="status" className="bg-ask-bg text-ask"><span className="wrap block py-2.5">Your browser is not saving this draft. Copy what you need before you close this page.</span></p>}
+        {copy && !own && step !== "Paste" && (
+          <p role="status" className="bg-card"><span className="wrap flex flex-wrap items-center gap-x-2 py-1.5">
+            <span>This is a new brief. Your earlier one, with your changes, is under <a className="link" href="#/drafts">Your drafts</a> as “{copy}”.</span>
+            <button className="btn-text" onClick={() => setCopy("")}>Close</button>
+          </span></p>
+        )}
         {waking && !own && <p role="status" className="bg-card"><span className="wrap block py-2.5">Starting the server. This can take about one minute.</span></p>}
-        {reading && <ReviewLoading text={draft.text} />}
+        {reading && <ReviewLoading text={draft.text} stop={stop} />}
         {step === "Paste" && !reading && (
           <Paste text={draft.text} busy={busy === "people" || busy === "analyze"} setText={(text) => { update({ text }); setPeople([]); }} submit={check}
-            people={people} chosen={analyze} example={!!own} openExample={openExample}>
+            people={people} chosen={analyze} example={!!own} openExample={openExample} stop={stop}>
             {!busy && errors.people && <ErrorBox error={errors.people} retry={check} openExample={openExample} />}
             {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={check} openExample={openExample} />}
             {!busy && !errors.analyze && !ready && notice && draft.text === draft.message && <p role="alert" className="rounded-lg bg-ask-bg p-4 font-semibold text-ask">{notice}</p>}
@@ -348,10 +421,10 @@ export function App() {
         {step !== "Paste" && <div key={step} className={`wrap enter flex-1 py-6 sm:py-10 ${fresh ? "fresh" : ""}`}>
         {notice && <p className="mb-6 rounded-lg bg-ask-bg p-3 font-semibold text-ask">{notice}</p>}
         {step === "Review" && <Review draft={draft} selected={selected} select={setSelected} go={go} placeWords={placeWords} undoBar={undoBar} />}
-        {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
+        {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} type={type} undoBar={undoBar} />}
         {step === "Questions" && (
           <Questions draft={draft} busy={busy === "builder"} error={errors.builder ?? null} run={builder} go={go} say={say}
-            show={update} remove={removeQuestion} save={saveQuestion} undoBar={undoBar} setSent={(sent) => { if (!own) update({ sent }); }} />
+            show={update} remove={removeQuestion} save={saveQuestion} type={type} stop={stop} undoBar={undoBar} setSent={(sent) => { if (!own) setDraft((d) => ({ ...d, ...markSent(d, sent) })); }} />
         )}
         {step === "Reply" && (
           <>
@@ -363,9 +436,9 @@ export function App() {
             </div>
             {draft.after === "reply" ? (
               <Reply draft={draft} example={!!own} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}
-                setReply={(text) => update({ reply: text })} submit={reply} decide={decide} />
+                setReply={(text) => update({ reply: text })} submit={reply} stop={stop} answered={({ questions }) => update({ sent: questions })} undoBar={undoBar} decide={decide} />
             ) : (
-              <ScopeGuard draft={draft} example={!!own} busy={busy === "scope"} error={errors.scope ?? null} submit={scope} decide={decideExtra} say={say} go={go}
+              <ScopeGuard draft={draft} example={!!own} busy={busy === "scope"} error={errors.scope ?? null} submit={scope} stop={stop} undoBar={undoBar} decide={decideExtra} say={say} go={go}
                 set={update} />
             )}
           </>

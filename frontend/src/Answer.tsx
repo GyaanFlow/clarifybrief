@@ -4,6 +4,30 @@ import { type Asked, MAX_ANSWER, answersText, readLink } from "./link";
 import { Out } from "./Pages";
 import { Brand, CopyButton } from "./ui";
 
+const PREFIX = "clarifybrief-answers-1-";
+const MONTH = 30 * 24 * 3600 * 1000;
+
+/** One entry for each link. Two links with the same questions share it. */
+const keyOf = (asked: Asked[]) => {
+  let n = 5381;
+  for (const c of JSON.stringify(asked)) n = (n * 33 + c.charCodeAt(0)) >>> 0;
+  return PREFIX + n.toString(36);
+};
+
+function restore(asked: Asked[]): Given[] | null {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(PREFIX) && !(Date.now() - (JSON.parse(localStorage.getItem(key)!)?.at ?? 0) < MONTH)) localStorage.removeItem(key);
+    }
+    const { given } = JSON.parse(localStorage.getItem(keyOf(asked)) ?? "{}");
+    const good = Array.isArray(given) && given.length === asked.length && given.every((g, i) =>
+      typeof g?.text === "string" && (g.choice === null || g.choice === "" || asked[i].options.includes(g.choice)));
+    return good ? given : null;
+  } catch {
+    return null; // Storage is blocked or damaged. The page still works.
+  }
+}
+
 interface Given { choice: string | null; text: string } // `choice` is an option, "" for "Something else", or null.
 
 export function Answer() {
@@ -12,13 +36,28 @@ export function Answer() {
   const [spoken, say] = useState("");
   const [copied, setCopied] = useState(false);
 
+  const [kept, setKept] = useState(false);
+  const blank = (questions: Asked[]): Given[] => questions.map((q) => ({ choice: q.options.length ? null : "", text: "" }));
+
   useEffect(() => {
     document.title = "Questions about your project";
     readLink(location.hash).then((found) => {
-      setGiven((found ?? []).map((q) => ({ choice: q.options.length ? null : "", text: "" })));
+      setGiven((found && restore(found)) ?? blank(found ?? []));
       setAsked(found);
     });
   }, []);
+
+  // Phones close pages in the background, and a client may answer in two sittings.
+  useEffect(() => {
+    if (!Array.isArray(asked)) return;
+    try {
+      if (given.some((g) => g.choice || g.text)) localStorage.setItem(keyOf(asked), JSON.stringify({ at: Date.now(), given }));
+      else localStorage.removeItem(keyOf(asked));
+      setKept(true);
+    } catch {
+      setKept(false);
+    }
+  }, [asked, given]);
 
   const set = (i: number, change: Partial<Given>) => { setCopied(false); setGiven((all) => all.map((g, n) => (n === i ? { ...g, ...change } : g))); };
   const text = answersText(given.map((g) => g.choice || (g.choice === "" ? g.text : "")));
@@ -36,7 +75,7 @@ export function Answer() {
             <p className="mt-3 rounded-lg bg-ask-bg p-3 font-semibold text-ask">
               These questions came from the person who sent you this link. Do not enter passwords or card details.
             </p>
-            <p className="mt-3 text-soft">Answer what you can and skip the rest. Your answers stay on this page until you copy or share them.</p>
+            <p className="mt-3 text-soft">Answer what you can and skip the rest. {kept ? "Your answers stay in this browser until you copy or share them, so you can finish later." : "Your answers stay on this page until you copy or share them. Finish before you close it."}</p>
             <ol className="mt-6 space-y-4">
               {asked.map((q, i) => (
                 <li key={i}>
@@ -75,6 +114,7 @@ export function Answer() {
                     <CopyButton text={text} say={say} copied={() => setCopied(true)}>Copy my answers</CopyButton>
                     {"share" in navigator && <button className="btn-plain" onClick={() => navigator.share({ text }).catch(() => {})}>Share</button>}
                   </div>
+                  <button className="btn-text mt-2" onClick={() => { if (window.confirm("Delete all your answers on this page?")) { setCopied(false); setGiven(blank(asked)); } }}>Delete my answers</button>
                   {copied && <p className="mt-3 text-sm whitespace-pre-wrap break-words">{text}</p>}
                 </>
               ) : <p className="mt-1 text-soft">Answer at least one question to continue.</p>}

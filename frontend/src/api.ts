@@ -17,18 +17,32 @@ export class ApiError extends Error {
   }
 }
 
+const LIMIT = 120_000; // A stalled connection would otherwise wait for ever.
+let current: AbortController | null = null;
+/** Ends the request that is running. Only one runs at a time. */
+export const stop = () => current?.abort();
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   let response: Response;
+  let data;
+  let late = false;
+  const request = new AbortController();
+  current = request;
+  const timer = setTimeout(() => { late = true; request.abort(); }, LIMIT);
   try {
     response = await fetch(BASE + path, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
+      signal: request.signal,
     });
+    data = await response.json().catch((e) => { if (request.signal.aborted) throw e; return null; });
   } catch {
+    if (late) throw new ApiError("No answer came for two minutes, so we stopped waiting. Your text is safe. Check your connection and try again.", true);
     throw new ApiError("We could not reach the server. Your text is safe. Check your connection and try again.", true);
+  } finally {
+    clearTimeout(timer);
   }
-  const data = await response.json().catch(() => null);
   if (response.ok && data) return data as T;
   const e = data?.error;
   throw new ApiError(

@@ -4,16 +4,20 @@ import { type Change, type Draft, addedPoint, briefText, checklistText, confirmT
 import { CATEGORY_NAME, type Kind, type Point } from "./types";
 import { Badge, CopyButton, Quote } from "./ui";
 
+/** Text that is not saved yet. Null means that it is finished. */
+export type Type = (key: string, text: string | null) => void;
+
 interface Props {
   draft: Draft;
   setPoints: (p: Point[]) => void;
   setTicked: (t: string[]) => void;
   remove: (p: Point) => void;
+  type: Type;
   undoBar: ReactNode;
   say: (s: string) => void;
 }
 
-export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Props) {
+export function Brief({ draft, setPoints, setTicked, remove, type, undoBar, say }: Props) {
   const { points, ticked } = draft;
   const [word, setWord] = useState<"" | "busy" | "failed">("");
   const s = sections(points);
@@ -29,7 +33,8 @@ export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Pro
   }
   const change = (p: Point, statement: string) => setPoints(points.map((x) => (x.id === p.id ? edited(p, statement) : x)));
   const add = (kind: Kind) => (statement: string) => setPoints([...points, addedPoint(statement, kind)]);
-  const row = (p: Point) => <Row key={p.id} point={p} change={change} remove={remove} />;
+  const typed = (key: string) => ({ typed: draft.typing[key] ?? null, type: (text: string | null) => type(key, text) });
+  const row = (p: Point) => <Row key={p.id} point={p} change={change} remove={remove} {...typed(`row-${p.id}`)} />;
 
   return (
     <section aria-labelledby="brief-title">
@@ -52,15 +57,15 @@ export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Pro
       <div className="card min-w-0 px-4 pt-1 pb-6 sm:px-8 sm:pb-8">
       {undoBar}
       <Group title="Goal" empty="The goal is to be confirmed.">{s.goal.map(row)}</Group>
-      <Group title="Deliverables checklist" empty="Nothing is confirmed yet." add={add("deliverable")}>
+      <Group title="Deliverables checklist" empty="Nothing is confirmed yet." add={add("deliverable")} {...typed("add-deliverable")}>
         {s.deliverables.map((p) => (
-          <Row key={p.id} point={p} change={change} remove={remove}
+          <Row key={p.id} point={p} change={change} remove={remove} {...typed(`row-${p.id}`)}
             tick={{ on: ticked.includes(p.id), set: (on) => setTicked(on ? [...ticked, p.id] : ticked.filter((x) => x !== p.id)) }} />
         ))}
       </Group>
-      <Group title="Agreed details" empty="Nothing is confirmed yet." add={add("detail")}>{s.details.map(row)}</Group>
-      <Group title="From the client" empty="Nothing is confirmed yet." add={add("client_task")}>{s.client.map(row)}</Group>
-      <Group title="Not included" empty="The client did not rule anything out." add={add("exclusion")}>{s.excluded.map(row)}</Group>
+      <Group title="Agreed details" empty="Nothing is confirmed yet." add={add("detail")} {...typed("add-detail")}>{s.details.map(row)}</Group>
+      <Group title="From the client" empty="Nothing is confirmed yet." add={add("client_task")} {...typed("add-client_task")}>{s.client.map(row)}</Group>
+      <Group title="Not included" empty="The client did not rule anything out." add={add("exclusion")} {...typed("add-exclusion")}>{s.excluded.map(row)}</Group>
       <Group title="To be confirmed" empty="Nothing is open.">{s.open.map(row)}</Group>
       {draft.changes.length > 0 && <Changes list={draft.changes} />}
       </div>
@@ -119,8 +124,9 @@ function Changes({ list }: { list: Change[] }) {
   );
 }
 
-function Group({ title, empty, add, children }: { title: string; empty: string; add?: (s: string) => void; children: ReactNode[] }) {
-  const [text, setText] = useState("");
+function Group({ title, empty, add, typed, type, children }: { title: string; empty: string; add?: (s: string) => void; typed?: string | null; type?: (text: string | null) => void; children: ReactNode[] }) {
+  const text = typed ?? "";
+  const setText = (t: string) => type?.(t || null);
   return (
     <section className="mt-8">
       <h2 className="border-b-2 border-ink pb-1.5 text-xl font-bold">{title}</h2>
@@ -140,18 +146,20 @@ interface RowProps {
   point: Point;
   change: (p: Point, s: string) => void;
   remove: (p: Point) => void;
+  typed: string | null;
+  type: (text: string | null) => void;
   tick?: { on: boolean; set: (on: boolean) => void };
 }
 
-function Row({ point, change, remove, tick }: RowProps) {
+function Row({ point, change, remove, typed: text, type: setText, tick }: RowProps) {
   const open = point.label !== "confirmed";
-  const [text, setText] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false); // Only a line that was opened just now takes the keyboard.
   if (text !== null) {
     const done = () => { if (text.trim() && text.trim() !== point.statement) change(point, text.trim()); setText(null); };
     return (
       <li className="py-3">
         <form onSubmit={(e) => { e.preventDefault(); done(); }} className="flex flex-wrap gap-2">
-          <input autoFocus className="field min-w-0 flex-1 basis-60 py-2" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)}
+          <input autoFocus={opened} className="field min-w-0 flex-1 basis-60 py-2" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setText(null)} aria-label={`Edit: ${point.statement}`}
             placeholder={open ? `${CATEGORY_NAME[point.category]}: type what was agreed` : ""} />
           <button className="btn-main">Save</button>
@@ -175,7 +183,7 @@ function Row({ point, change, remove, tick }: RowProps) {
       </div>
       <Badge point={point} />
       <div className="-mr-2 text-sm">
-        <button className="btn-text" onClick={() => setText(open ? "" : point.statement)}
+        <button className="btn-text" onClick={() => { setOpened(true); setText(open ? "" : point.statement); }}
           aria-label={`${open ? "Fill in" : "Edit"}: ${point.statement}`}>{open ? "Fill in" : "Edit"}</button>
         <button id={`remove-${point.id}`} className="btn-text" onClick={() => remove(point)} aria-label={`Remove: ${point.statement}`}>Remove</button>
       </div>

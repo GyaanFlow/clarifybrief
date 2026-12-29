@@ -5,6 +5,8 @@ export interface Project { id: string; at: string; draft: Draft }
 
 const PREFIX = "clarifybrief-project-1-";
 
+export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
 /** Saves a draft under its id. False means that the browser refused, so the draft must not be replaced on the screen. */
 export function keep(draft: Draft): boolean {
   if (!draft.id) return false;

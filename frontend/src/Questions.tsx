@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { ApiError } from "./api";
+import type { Type } from "./Brief";
 import { type Draft, MAX_CHOICES, MAX_QUESTION, choices, questionsText, splitQuestions } from "./draft";
 import { MAX_QUESTIONS, makeLink } from "./link";
 import type { BuilderTest, Question } from "./types";
@@ -14,23 +15,34 @@ interface Props {
   show: (what: Partial<Pick<Draft, "showAll" | "showExtras">>) => void;
   remove: (q: Question) => void;
   save: (q: Question | null, text: string, options: string[]) => void;
+  type: Type;
+  stop: () => void;
   undoBar: ReactNode;
   setSent: (q: Question[]) => void;
   go: (s: Draft["step"]) => void;
   say: (s: string) => void;
 }
 
-export function Questions({ draft, busy, error, run, show, remove, save, undoBar, setSent, go, say }: Props) {
+export function Questions({ draft, busy, error, run, show, remove, save, type, stop, undoBar, setSent, go, say }: Props) {
   const { questions, showAll, showExtras, builder } = draft;
   const { main, extras, shown } = splitQuestions(draft);
   const linked = shown.slice(0, MAX_QUESTIONS);
   const [link, setLink] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null); // A question's id, or "new".
+  const [editing, setEditing] = useState<string | null>(() => Object.keys(draft.typing).find((k) => k.startsWith("question-"))?.slice(9) ?? null); // A question's id, or "new".
   /** The form is gone after this, so keyboard users continue at the button that opened it. */
   const close = (id: string) => {
+    type(`question-${editing}`, null);
+    type(`answers-${editing}`, null);
     setEditing(null);
     requestAnimationFrame(() => document.getElementById(id)?.focus());
   };
+  const open = (id: string, q?: Question) => {
+    if (editing) { type(`question-${editing}`, null); type(`answers-${editing}`, null); }
+    type(`question-${id}`, q?.text ?? "");
+    type(`answers-${id}`, q?.options.join("\n") ?? "");
+    setEditing(id);
+  };
+  const typed = (id: string) => ({ text: draft.typing[`question-${id}`] ?? "", answers: draft.typing[`answers-${id}`] ?? "", setText: (t: string) => type(`question-${id}`, t), setAnswers: (t: string) => type(`answers-${id}`, t) });
   const wanted = JSON.stringify(linked);
   // Made in advance, because some browsers allow copying only at the moment of the click.
   useEffect(() => {
@@ -50,14 +62,14 @@ export function Questions({ draft, busy, error, run, show, remove, save, undoBar
           <ol className="card divide-y divide-line empty:hidden">
             {shown.map((q, i) => editing === q.id ? (
               <li key={q.id} className="p-4 sm:px-6 sm:py-5">
-                <QuestionForm of={q} save={(text, options) => { save(q, text, options); close(`edit-${q.id}`); }} cancel={() => close(`edit-${q.id}`)} />
+                <QuestionForm of={q} {...typed(q.id)} save={(text, options) => { save(q, text, options); close(`edit-${q.id}`); }} cancel={() => close(`edit-${q.id}`)} />
               </li>
             ) : (
               <li key={q.id} className="p-4 sm:px-6 sm:py-5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="flex min-w-0 gap-3 text-lg leading-snug font-semibold"><span className="min-w-5 tabular-nums">{i + 1}.</span><span className="min-w-0 break-words">{q.text}</span></p>
                   <span className="-my-2 -mr-2 flex shrink-0 flex-col text-sm sm:flex-row">
-                    <button id={`edit-${q.id}`} className="btn-text" onClick={() => setEditing(q.id)} aria-label={`Edit question: ${q.text}`}>Edit</button>
+                    <button id={`edit-${q.id}`} className="btn-text" onClick={() => open(q.id, q)} aria-label={`Edit question: ${q.text}`}>Edit</button>
                     <button id={`remove-${q.id}`} className="btn-text" onClick={() => remove(q)} aria-label={`Remove question: ${q.text}`}>Remove</button>
                   </span>
                 </div>
@@ -85,8 +97,8 @@ export function Questions({ draft, busy, error, run, show, remove, save, undoBar
             )}
           </div>
           {editing === "new"
-            ? <div className="card mt-4 p-4 sm:px-6 sm:py-5"><QuestionForm save={(text, options) => { save(null, text, options); close("add-question"); }} cancel={() => close("add-question")} /></div>
-            : <button id="add-question" className="btn-text mt-2" onClick={() => setEditing("new")}>Add your own question</button>}
+            ? <div className="card mt-4 p-4 sm:px-6 sm:py-5"><QuestionForm {...typed("new")} save={(text, options) => { save(null, text, options); close("add-question"); }} cancel={() => close("add-question")} /></div>
+            : <button id="add-question" className="btn-text mt-2" onClick={() => open("new")}>Add your own question</button>}
           {questions.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
               <CopyButton text={questionsText(shown)} say={say} copied={() => setSent(shown)}>Copy {shown.length} {shown.length === 1 ? "question" : "questions"}</CopyButton>
@@ -110,7 +122,7 @@ export function Questions({ draft, busy, error, run, show, remove, save, undoBar
               and the fullest version. Our code compares them and turns the differences into questions.
             </p>
             <div className="mt-4 space-y-4">
-              {busy ? <><Working steps={["Planning three versions of this project", "Comparing the plans", "Still working"]} /><PlansLoading /></>
+              {busy ? <><Working steps={["Planning three versions of this project", "Comparing the plans", "Still working"]} stop={stop} /><PlansLoading /></>
                 : error ? <ErrorBox error={error} retry={run} />
                 : builder ? <div className="rise space-y-4"><Plans builder={builder} /></div>
                 : <PlansPicture />}
@@ -123,9 +135,9 @@ export function Questions({ draft, busy, error, run, show, remove, save, undoBar
   );
 }
 
-function QuestionForm({ of, save, cancel }: { of?: Question; save: (text: string, options: string[]) => void; cancel: () => void }) {
-  const [text, setText] = useState(of?.text ?? "");
-  const [answers, setAnswers] = useState(of?.options.join("\n") ?? "");
+interface Typed { text: string; answers: string; setText: (t: string) => void; setAnswers: (t: string) => void }
+
+function QuestionForm({ of, text, answers, setText, setAnswers, save, cancel }: Typed & { of?: Question; save: (text: string, options: string[]) => void; cancel: () => void }) {
   return (
     <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (text.trim()) save(text.trim(), choices(answers)); }}
       onKeyDown={(e) => e.key === "Escape" && cancel()}>

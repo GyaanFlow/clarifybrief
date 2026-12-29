@@ -24,7 +24,8 @@ export async function makeLink(questions: Question[], page: string): Promise<str
 export async function readLink(hash: string): Promise<Asked[] | null> {
   try {
     if (!hash.startsWith(MARK + VERSION) || hash.length > MAX_LINK) return null;
-    const base64 = hash.slice((MARK + VERSION).length).replaceAll("-", "+").replaceAll("_", "/");
+    // A chat app can take the full stop or bracket after a link as part of it.
+    const base64 = hash.slice((MARK + VERSION).length).replace(/[^\w-]+$/, "").replaceAll("-", "+").replaceAll("_", "/");
     const packed = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const reader = new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
     const text = new TextDecoder("utf-8", { fatal: true });
