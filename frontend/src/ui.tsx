@@ -2,17 +2,21 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ApiError } from "./api";
 import type { ModelUse, Point } from "./types";
 
+export const Brand = () => (
+  <p className="text-xl font-bold tracking-tight">Clarify<span className="rounded-sm bg-marker px-0.5 text-ink">Brief</span></p>
+);
+
 export function Badge({ point }: { point: Pick<Point, "label" | "source"> }) {
   const [symbol, word, look] =
     point.source === "added_by_you"
       ? ["✎", "Added by you", "border-ink bg-white text-ink"]
       : {
-          confirmed: ["✓", "Confirmed", "border-ok bg-ok-bg text-ok"],
-          unclear: ["?", "Unclear", "border-ask bg-ask-bg text-ask"],
-          missing: ["!", "Missing", "border-gap bg-gap-bg text-gap"],
+          confirmed: ["✓", "Confirmed", "border-transparent bg-ok-bg text-ok"],
+          unclear: ["?", "Unclear", "border-transparent bg-ask-bg text-ask"],
+          missing: ["!", "Missing", "border-transparent bg-gap-bg text-gap"],
         }[point.label];
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-sm font-semibold ${look}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-sm leading-tight font-semibold ${look}`}>
       <span aria-hidden="true">{symbol}</span>
       {word}
     </span>
@@ -55,17 +59,17 @@ export function UndoBar({ what, undo, close }: { what: string; undo: () => void;
   // The button that was pressed is gone, so keyboard users continue here.
   useEffect(() => button.current?.focus({ preventScroll: true }), []);
   return (
-    <div className="sticky top-2 z-10 my-3 flex items-center gap-2 rounded-lg border border-ink bg-card py-1 pr-1 pl-3 shadow-md">
+    <div className="on-ink sticky top-16 z-10 my-3 flex items-center gap-1 rounded-lg bg-ink py-1 pr-1 pl-4 text-white shadow-sheet sm:top-18">
       <p className="min-w-0 flex-1 truncate">Removed: {what}</p>
-      <button ref={button} className="btn-text" onClick={undo}>Undo</button>
-      <button className="btn-text" onClick={close} aria-label="Close this message">✕</button>
+      <button ref={button} className="btn-text enabled:hover:bg-ink-2 enabled:hover:decoration-white" onClick={undo}>Undo</button>
+      <button className="btn-text no-underline enabled:hover:bg-ink-2" onClick={close} aria-label="Close this message">✕</button>
     </div>
   );
 }
 
 export function ErrorBox({ error, retry, openExample }: { error: ApiError; retry: () => void; openExample?: () => void }) {
   return (
-    <div role="alert" className="card border-gap bg-gap-bg p-4">
+    <div role="alert" className="rounded-xl bg-gap-bg p-4">
       <p className="font-semibold text-gap">{error.message}</p>
       {error.vagueWords.length > 0 && (
         <p className="mt-2">
@@ -90,8 +94,15 @@ export function Working({ steps }: { steps: string[] }) {
     return () => clearInterval(t);
   }, [steps.length]);
   return (
-    <p role="status" className="card flex items-center gap-3 p-4 font-semibold">
-      <span aria-hidden="true" className="working inline-block h-4 w-8 rounded-sm bg-marker" />
+    <p role="status" className="flex items-center gap-4 rounded-xl bg-paper p-4 font-semibold">
+      {/* A small page whose lines are being highlighted. */}
+      <span aria-hidden="true" className="flex w-11 shrink-0 flex-col gap-1 rounded bg-card p-1.5 shadow-sheet">
+        {["100%", "70%", "88%"].map((width, i) => (
+          <span key={width} className="block h-1.5 bg-line" style={{ width }}>
+            <span className="sweep block h-full bg-marker" style={{ animationDelay: `${i * 0.35}s` }} />
+          </span>
+        ))}
+      </span>
       {steps[n]}
     </p>
   );

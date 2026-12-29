@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GyaanFlow/clarifybrief/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/GyaanFlow/clarifybrief/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=1d1b16" alt="Test status of the main branch"></a>
-  <img src="https://img.shields.io/badge/python-3.13-ffe066?style=for-the-badge&logo=python&logoColor=white&labelColor=1d1b16" alt="Python 3.13">
-  <img src="https://img.shields.io/badge/fastapi-backend-1a6b3c?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=1d1b16" alt="FastAPI backend">
-  <img src="https://img.shields.io/badge/react-19-8a4b00?style=for-the-badge&logo=react&logoColor=white&labelColor=1d1b16" alt="React 19">
-  <img src="https://img.shields.io/badge/claude-api-a1282c?style=for-the-badge&logo=anthropic&logoColor=white&labelColor=1d1b16" alt="Claude API">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5b564a?style=for-the-badge&labelColor=1d1b16" alt="MIT license"></a>
+  <a href="https://github.com/GyaanFlow/clarifybrief/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/GyaanFlow/clarifybrief/tests.yml?branch=main&style=for-the-badge&label=tests&labelColor=141b34" alt="Test status of the main branch"></a>
+  <img src="https://img.shields.io/badge/python-3.13-ffe14a?style=for-the-badge&logo=python&logoColor=white&labelColor=141b34" alt="Python 3.13">
+  <img src="https://img.shields.io/badge/fastapi-backend-14663a?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=141b34" alt="FastAPI backend">
+  <img src="https://img.shields.io/badge/react-19-854600?style=for-the-badge&logo=react&logoColor=white&labelColor=141b34" alt="React 19">
+  <img src="https://img.shields.io/badge/claude-api-a3202c?style=for-the-badge&logo=anthropic&logoColor=white&labelColor=141b34" alt="Claude API">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4c5571?style=for-the-badge&labelColor=141b34" alt="MIT license"></a>
 </p>
 
 <div align="center">
@@ -108,16 +108,16 @@ flowchart TD
     E -->|Yes| K["🟢 Confirmed"]
     L["Fixed list of subjects<br/>that a brief needs"] --> M["🔴 Missing"]
 
-    style A fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
-    style L fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
-    style B fill:#fffefa,stroke:#5b564a,color:#1d1b16
-    style C fill:#fffefa,stroke:#5b564a,color:#1d1b16
-    style D fill:#fffefa,stroke:#5b564a,color:#1d1b16
-    style E fill:#fffefa,stroke:#5b564a,color:#1d1b16
-    style X fill:#ddd6c4,stroke:#5b564a,color:#1d1b16
-    style K fill:#e2f3e7,stroke:#1a6b3c,stroke-width:2px,color:#1a6b3c
-    style U fill:#fff0d1,stroke:#8a4b00,stroke-width:2px,color:#8a4b00
-    style M fill:#fde8e6,stroke:#a1282c,stroke-width:2px,color:#a1282c
+    style A fill:#141b34,stroke:#ffe14a,stroke-width:2px,color:#ffffff
+    style L fill:#141b34,stroke:#ffe14a,stroke-width:2px,color:#ffffff
+    style B fill:#ffffff,stroke:#4c5571,color:#141b34
+    style C fill:#ffffff,stroke:#4c5571,color:#141b34
+    style D fill:#ffffff,stroke:#4c5571,color:#141b34
+    style E fill:#ffffff,stroke:#4c5571,color:#141b34
+    style X fill:#d3d9e7,stroke:#4c5571,color:#141b34
+    style K fill:#dff4e6,stroke:#14663a,stroke-width:2px,color:#14663a
+    style U fill:#ffeccb,stroke:#854600,stroke-width:2px,color:#854600
+    style M fill:#fde5e4,stroke:#a3202c,stroke-width:2px,color:#a3202c
 ```
 
 The checks are ordinary code in [`rules.py`](backend/clarify/rules.py). The second AI check can lower a label, but never raise one. If that check is unavailable, the website says so.
@@ -172,13 +172,13 @@ flowchart LR
     R -->|"labelled points"| B
     B <--> L[("Draft stays in<br/>the browser")]
 
-    style B fill:#fff0d1,stroke:#8a4b00,stroke-width:2px,color:#1d1b16
-    style L fill:#fff0d1,stroke:#8a4b00,color:#1d1b16
-    style M fill:#fffefa,stroke:#5b564a,color:#1d1b16
-    style S fill:#fffefa,stroke:#5b564a,color:#1d1b16
-    style A fill:#fffefa,stroke:#5b564a,color:#1d1b16
-    style C fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
-    style R fill:#e2f3e7,stroke:#1a6b3c,stroke-width:3px,color:#1a6b3c
+    style B fill:#ffeccb,stroke:#854600,stroke-width:2px,color:#141b34
+    style L fill:#ffeccb,stroke:#854600,color:#141b34
+    style M fill:#ffffff,stroke:#4c5571,color:#141b34
+    style S fill:#ffffff,stroke:#4c5571,color:#141b34
+    style A fill:#ffffff,stroke:#4c5571,color:#141b34
+    style C fill:#141b34,stroke:#ffe14a,stroke-width:2px,color:#ffffff
+    style R fill:#dff4e6,stroke:#14663a,stroke-width:3px,color:#14663a
 ```
 
 | Part | Tools |

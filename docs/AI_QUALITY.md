@@ -14,11 +14,11 @@ flowchart LR
     P -->|"no problem, or no better answer"| S["4. Second check<br/>AI, can only lower"]
     S --> W["5. Show"]
 
-    style E fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
-    style R fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
-    style S fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
-    style P fill:#e2f3e7,stroke:#1a6b3c,stroke-width:3px,color:#1a6b3c
-    style W fill:#fffefa,stroke:#5b564a,color:#1d1b16
+    style E fill:#141b34,stroke:#ffe14a,stroke-width:2px,color:#ffffff
+    style R fill:#141b34,stroke:#ffe14a,stroke-width:2px,color:#ffffff
+    style S fill:#141b34,stroke:#ffe14a,stroke-width:2px,color:#ffffff
+    style P fill:#dff4e6,stroke:#14663a,stroke-width:3px,color:#14663a
+    style W fill:#ffffff,stroke:#4c5571,color:#141b34
 ```
 
 1. **Extract.** The smallest model lists points. Each has the client's exact words and a *standing*: decided, undecided or background.

@@ -32,21 +32,24 @@ export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Pro
   const row = (p: Point) => <Row key={p.id} point={p} change={change} remove={remove} />;
 
   return (
-    <section aria-labelledby="brief-title" className="mx-auto max-w-3xl">
-      <h1 id="brief-title" className="text-3xl font-bold">Project brief</h1>
-      <p className="mt-2 text-soft">
+    <section aria-labelledby="brief-title">
+      <h1 id="brief-title" className="title">Project brief</h1>
+      <p className="mt-3 max-w-2xl text-soft">
         Anything you change is marked “Added by you”, so it is never mistaken for the client's words.
       </p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <CopyButton text={briefText(points)} say={say}>Copy brief</CopyButton>
-        <CopyButton text={checklistText(points, ticked)} say={say}>Copy checklist</CopyButton>
-        <CopyButton text={confirmText(points)} say={say} plain>Copy message to confirm</CopyButton>
-        <button className="btn-plain" onClick={() => window.print()}>Print or save as PDF</button>
-        <button className="btn-plain" onClick={saveWord} disabled={word === "busy"}>{word === "busy" ? "Making the file…" : "Download Word file"}</button>
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_21rem] lg:gap-8">
+      <div className="grid min-w-0 gap-6 md:grid-cols-2 lg:sticky lg:top-20 lg:order-last lg:grid-cols-1">
+        <div className="card grid grid-cols-2 content-start gap-2 p-4 sm:p-5">
+          <span className="col-span-2 grid"><CopyButton text={briefText(points)} say={say}>Copy brief</CopyButton></span>
+          <span className="grid"><CopyButton text={checklistText(points, ticked)} say={say} plain>Copy checklist</CopyButton></span>
+          <span className="grid"><CopyButton text={confirmText(points)} say={say} plain>Copy message to confirm</CopyButton></span>
+          <button className="btn-plain" onClick={() => window.print()}>Print or save as PDF</button>
+          <button className="btn-plain" onClick={saveWord} disabled={word === "busy"}>{word === "busy" ? "Making the file…" : "Download Word file"}</button>
+          {word === "failed" && <p role="alert" className="col-span-2 font-semibold text-gap">The Word file could not be made. Try again, or copy the brief instead.</p>}
+        </div>
+        <Ready points={points} />
       </div>
-      {word === "failed" && <p role="alert" className="mt-2 font-semibold text-gap">The Word file could not be made. Try again, or copy the brief instead.</p>}
-
-      <Ready points={points} />
+      <div className="card min-w-0 px-4 pt-1 pb-6 sm:px-8 sm:pb-8">
       {undoBar}
       <Group title="Goal" empty="The goal is to be confirmed.">{s.goal.map(row)}</Group>
       <Group title="Deliverables checklist" empty="Nothing is confirmed yet." add={add("deliverable")}>
@@ -60,6 +63,8 @@ export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Pro
       <Group title="Not included" empty="The client did not rule anything out." add={add("exclusion")}>{s.excluded.map(row)}</Group>
       <Group title="To be confirmed" empty="Nothing is open.">{s.open.map(row)}</Group>
       {draft.changes.length > 0 && <Changes list={draft.changes} />}
+      </div>
+      </div>
     </section>
   );
 }
@@ -69,15 +74,18 @@ function Ready({ points }: { points: Point[] }) {
   if (!list.length) return null;
   const clear = list.filter((x) => x.clear).length;
   return (
-    <section className="card mt-6 p-4" aria-labelledby="ready-title">
+    <section className="card p-4 sm:p-5" aria-labelledby="ready-title">
       <h2 id="ready-title" className="text-xl font-bold">Ready to start?</h2>
-      <p className="mt-1">
+      <div aria-hidden="true" className="meter mt-3 flex gap-1">
+        {list.map((x, i) => <span key={x.category} className={`h-2 flex-1 rounded-full ${i < clear ? "bg-ok" : "bg-line"}`} />)}
+      </div>
+      <p className="mt-3">
         {clear === list.length ? "Every essential is clear. Ask your client to confirm the brief before you start."
           : <><strong>{clear} of {list.length}</strong> essentials are clear. Settle the others before you agree on a price or a date.</>}
       </p>
       <ul className="mt-3 flex flex-wrap gap-2">
         {list.map((x) => (
-          <li key={x.category} className={`rounded-full border px-2 py-0.5 text-sm font-semibold ${x.clear ? "border-ok bg-ok-bg text-ok" : "border-ask bg-ask-bg text-ask"}`}>
+          <li key={x.category} className={`rounded-md px-1.5 py-0.5 text-sm font-semibold ${x.clear ? "bg-ok-bg text-ok" : "bg-ask-bg text-ask"}`}>
             <span aria-hidden="true">{x.clear ? "✓" : "?"} </span>{CATEGORY_NAME[x.category]}<span className="sr-only">{x.clear ? ": clear" : ": still open"}</span>
           </li>
         ))}
@@ -96,7 +104,7 @@ const samePoint = (a: string, b: string) => {
 function Changes({ list }: { list: Change[] }) {
   return (
     <section className="mt-8" aria-labelledby="changes-title">
-      <h2 id="changes-title" className="border-b border-line pb-1 text-xl font-bold">What the client's replies changed</h2>
+      <h2 id="changes-title" className="border-b-2 border-ink pb-1.5 text-xl font-bold">What the client's replies changed</h2>
       <ol className="divide-y divide-line">
         {list.map((c, i) => (
           <li key={i} className="py-3 break-words">
@@ -115,11 +123,11 @@ function Group({ title, empty, add, children }: { title: string; empty: string; 
   const [text, setText] = useState("");
   return (
     <section className="mt-8">
-      <h2 className="border-b border-line pb-1 text-xl font-bold">{title}</h2>
+      <h2 className="border-b-2 border-ink pb-1.5 text-xl font-bold">{title}</h2>
       {children.length ? <ul className="divide-y divide-line">{children}</ul> : <p className="py-3 text-soft">{empty}</p>}
       {add && (
         <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { add(text.trim()); setText(""); } }}>
-          <input className="field py-2" value={text} maxLength={500} onChange={(e) => setText(e.target.value)}
+          <input className="field min-w-0 py-2" value={text} maxLength={500} onChange={(e) => setText(e.target.value)}
             aria-label={`Add to ${title}`} placeholder="Add your own line" />
           <button className="btn-plain" disabled={!text.trim()}>Add</button>
         </form>
@@ -158,15 +166,15 @@ function Row({ point, change, remove, tick }: RowProps) {
         <input type="checkbox" className="size-6 accent-ink" checked={tick.on} onChange={(e) => tick.set(e.target.checked)}
           aria-label={`Done: ${point.statement}`} />
       )}
-      <div className="min-w-0 flex-1 basis-56">
-        <p className={`break-words ${tick?.on ? "line-through" : ""}`}>
+      <div className="min-w-0 flex-1 basis-36">
+        <p className={`text-lg leading-snug break-words ${tick?.on ? "line-through" : ""}`}>
           {open ? <><strong>{CATEGORY_NAME[point.category]}:</strong> to be confirmed</> : point.statement}
         </p>
         {open && <p className="text-sm break-words text-soft">{point.statement}</p>}
-        {point.quote && <p className="text-sm break-words"><Quote of={point} /></p>}
+        {point.quote && <p className="mt-1 break-words"><Quote of={point} /></p>}
       </div>
       <Badge point={point} />
-      <div>
+      <div className="-mr-2 text-sm">
         <button className="btn-text" onClick={() => setText(open ? "" : point.statement)}
           aria-label={`${open ? "Fill in" : "Edit"}: ${point.statement}`}>{open ? "Fill in" : "Edit"}</button>
         <button id={`remove-${point.id}`} className="btn-text" onClick={() => remove(point)} aria-label={`Remove: ${point.statement}`}>Remove</button>

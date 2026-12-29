@@ -26,8 +26,12 @@ Changes that users or developers would notice, newest first. The layout follows 
 - 30 invented test requests and a script that measures the real AI on them, with the results in `docs/AI_QUALITY.md`.
 - "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
 - New README with real screenshots, diagrams and results, and a privacy page.
+- Filter the points by Confirmed, Unclear or Missing, with a bar that shows how much is settled.
 
 ### 🔧 Changed
+- New look for every screen: ink and highlighter colours, the client's words in their own typeface, and a wavy line under unclear words. See `docs/DESIGN.md`.
+- On phones, the steps are at the bottom of the screen. On computers, the message, the exports and the reply stay in view while you scroll.
+- The first content appears in about half the time on a slow phone.
 - Questions that only the fullest plan raises are now behind "Optional extras", and the Builder Test first compares only what to ask first. Nothing is dropped.
 - Railway needs only the API key. The visitor's address is found by itself there.
 - The backend sends the website compressed, and browsers keep the built files, so a second visit loads faster.

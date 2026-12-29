@@ -318,3 +318,30 @@ test("two answers about one missing point are both kept, with their questions", 
   await expect(page.locator("#main")).toContainText("The client writes the text");
   await expect(page.locator("#main")).toContainText("The client sends the photos");
 });
+
+test("points can be shown by label, and a highlight always finds its point", async ({ page }) => {
+  await analyse(page);
+  const labels = page.getByRole("group", { name: "Show points by label" });
+  await labels.getByRole("button", { name: /Missing$/ }).click();
+  await expect(page.getByText("Showing 4 of 12 points.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Menu page/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "by 20 March", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Deadline: by 20 March/ })).toBeInViewport();
+  await expect(page.getByText(/^Showing \d+ of/)).toHaveCount(0);
+});
+
+for (const [width, height] of [[320, 568], [640, 900], [768, 1024], [844, 390], [1024, 768], [1920, 1080]]) {
+  test(`every step fits a screen of ${width} by ${height}`, async ({ page }) => {
+    test.skip(test.info().project.name === "phone", "The size is set here, so one run is enough.");
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await page.getByRole("button", { name: "See a finished example" }).click();
+    for (const name of ["Review", "Brief", "Questions", "Reply", "Paste"]) {
+      await step(page, name);
+      const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(tooWide, name).toBeLessThanOrEqual(0);
+      const tab = (await page.getByRole("navigation").getByRole("button", { name }).boundingBox())!;
+      expect(tab.height, "steps must be easy to tap").toBeGreaterThanOrEqual(44);
+    }
+  });
+}

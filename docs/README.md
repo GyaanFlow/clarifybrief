@@ -8,6 +8,7 @@
 | :---: | --- | --- |
 | 🧱 | [Architecture](ARCHITECTURE.md) | Understand the parts, how a request travels and why we built it this way |
 | 📊 | [AI quality](AI_QUALITY.md) | See how the AI is checked and measured, and which mistakes remain |
+| 🎨 | [Design](DESIGN.md) | See the look, the research behind it, and speed on a slow phone |
 | 🔌 | [API](API.md) | See the routes, limits and error codes |
 | 🧰 | [Development](DEVELOPMENT.md) | Set up your computer, run the project and test it |
 | 🚀 | [Deployment](DEPLOYMENT.md) | Put it online on Render or Railway, check it and roll it back |

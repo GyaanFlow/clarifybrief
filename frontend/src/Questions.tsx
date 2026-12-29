@@ -33,28 +33,28 @@ export function Questions({ draft, busy, error, run, show, remove, undoBar, setS
   }, [wanted]);
   return (
     <section aria-labelledby="questions-title">
-      <h1 id="questions-title" className="text-3xl font-bold">Questions for your client</h1>
-      <p className="mt-2 text-soft">Most important first. Remove any that you do not want to send.</p>
-      <div className="mt-6 grid gap-8 lg:grid-cols-2">
+      <h1 id="questions-title" className="title">Questions for your client</h1>
+      <p className="mt-3 text-soft">Most important first. Remove any that you do not want to send.</p>
+      <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:gap-10">
         <div className="min-w-0">
           {questions.length === 0 && <p className="card p-4">There are no open questions.</p>}
           {undoBar}
-          <ol className="space-y-3">
+          <ol className="card divide-y divide-line empty:hidden">
             {shown.map((q, i) => (
-              <li key={q.id} className="card p-4">
+              <li key={q.id} className="p-4 sm:px-6 sm:py-5">
                 <div className="flex items-start justify-between gap-3">
-                  <p className="font-semibold break-words">{i + 1}. {q.text}</p>
-                  <button id={`remove-${q.id}`} className="btn-text -my-2" onClick={() => remove(q)}
+                  <p className="flex min-w-0 gap-3 text-lg leading-snug font-semibold"><span className="min-w-5 tabular-nums">{i + 1}.</span><span className="min-w-0 break-words">{q.text}</span></p>
+                  <button id={`remove-${q.id}`} className="btn-text -my-2 -mr-2 text-sm" onClick={() => remove(q)}
                     aria-label={`Remove question: ${q.text}`}>Remove</button>
                 </div>
                 {q.options.length > 0 && (
-                  <ul className="mt-2 flex flex-wrap gap-2">
+                  <ul className="mt-3 flex flex-wrap gap-2 pl-8">
                     {q.options.map((o, n) => (
-                      <li key={o} className="rounded-md border border-line bg-white px-2 py-1 text-sm">{String.fromCharCode(97 + n)}) {o}</li>
+                      <li key={o} className="rounded-md bg-paper px-2 py-1 text-sm">{String.fromCharCode(97 + n)}) {o}</li>
                     ))}
                   </ul>
                 )}
-                <p className="mt-2 text-sm text-soft">{q.from_builder_test && "Builder Test: "}{q.why}</p>
+                <p className="mt-2 pl-8 text-sm text-soft">{q.from_builder_test && "Builder Test: "}{q.why}</p>
               </li>
             ))}
           </ol>
@@ -86,7 +86,7 @@ export function Questions({ draft, busy, error, run, show, remove, undoBar, setS
           )}
         </div>
         <div className="min-w-0">
-          <div className="card p-5">
+          <div className="card @container p-5 lg:sticky lg:top-20 lg:p-7">
             <h2 className="text-xl font-bold">Builder Test</h2>
             <p className="mt-1">
               If three builders read this message, would they plan the same project? Claude plans the smallest, a typical
@@ -114,19 +114,24 @@ function Plans({ builder }: { builder: BuilderTest }) {
   return (
     <>
       <p className="rounded-lg bg-ask-bg p-3 font-semibold text-ask">These are examples, not the client's words. Nothing here enters the brief.</p>
-      <dl className="space-y-2">
+      <dl className="divide-y divide-line">
         {builder.plans.map((p) => (
-          <div key={p.size}>
-            <dt className="font-semibold capitalize">{p.size} plan</dt>
-            <dd className="text-sm">{p.summary}</dd>
+          <div key={p.size} className="grid gap-x-5 gap-y-1.5 py-3 @lg:grid-cols-[8.5rem_1fr] @lg:grid-rows-[auto_1fr]">
+            <dt className="font-semibold first-letter:uppercase">{p.size} plan</dt>
+            {/* One block for each thing that this plan would build. */}
+            <dd className="flex items-start gap-1 text-sm text-soft">
+              <span aria-hidden="true" className="flex flex-wrap gap-0.5">{p.decisions.map((d) => <span key={d} className="h-3.5 w-2 rounded-[2px] bg-ink" />)}</span>
+              <span className="shrink-0 pl-1">{p.decisions.length} {p.decisions.length === 1 ? "item" : "items"}</span>
+            </dd>
+            <dd className="text-sm @lg:col-start-2 @lg:row-span-2 @lg:row-start-1">{p.summary}</dd>
           </div>
         ))}
       </dl>
       {builder.differences.length === 0 ? <p>The three plans have no items to compare.</p> : (
         <>
-        <ul className="space-y-3 sm:hidden" aria-label="Plan comparison">
+        <ul className="space-y-3 @lg:hidden" aria-label="Plan comparison">
           {rows.map((d) => (
-            <li key={d.key} className="rounded-lg border border-line p-3">
+            <li key={d.key} className="rounded-lg bg-paper p-3">
               <p className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{d.label}</span>
                 <span className={`rounded px-1.5 py-0.5 text-sm ${look[d.result] ?? ""}`}>{d.result}</span>
@@ -139,7 +144,7 @@ function Plans({ builder }: { builder: BuilderTest }) {
             </li>
           ))}
         </ul>
-        <div className="hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label="Plan comparison">
+        <div className="hidden overflow-x-auto @lg:block" tabIndex={0} role="region" aria-label="Plan comparison">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-ink">

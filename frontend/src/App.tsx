@@ -9,10 +9,12 @@ import { Questions } from "./Questions";
 import { Reply } from "./Reply";
 import { Review } from "./Review";
 import type { Point, Proposal, Question, Span } from "./types";
-import { ErrorBox, UndoBar, Working } from "./ui";
+import { Brand, ErrorBox, UndoBar, Working } from "./ui";
 
 type Job = "analyze" | "builder" | "reply";
 interface Removed { what: string; focus: string; before: Draft; after: Draft }
+
+const barButton = "min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-mist transition-colors enabled:hover:bg-ink-2 enabled:hover:text-white disabled:invisible md:text-base";
 
 export function App() {
   const [draft, setDraft] = useState<Draft>(load);
@@ -183,46 +185,49 @@ export function App() {
   return (
     <>
     {step === "Brief" && <PrintedBrief draft={draft} />}
-    <div className={`mx-auto flex min-h-screen max-w-6xl flex-col px-4 sm:px-6 ${step === "Brief" ? "print:hidden" : ""}`}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:p-3">Skip to content</a>
-      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line py-3">
-        <p className="font-serif text-xl font-bold">Clarify<span className="bg-marker px-0.5">Brief</span></p>
-        <nav aria-label="Steps" className="order-last w-full sm:order-none sm:w-auto">
-          <ol className="flex justify-between sm:gap-1">
-            {STEPS.map((s, i) => (
-              <li key={s}>
-                <button onClick={() => go(s)} disabled={(!ready && s !== "Paste") || busy === "analyze"} aria-current={s === step ? "step" : undefined}
-                  className={`min-h-11 rounded-md px-1.5 text-sm font-semibold disabled:text-soft disabled:opacity-60 sm:px-3 sm:text-base ${s === step ? "underline decoration-marker decoration-4 underline-offset-8" : "enabled:hover:bg-marker/40"}`}>
-                  <span className="hidden sm:inline">{i + 1} </span>{s}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        {own ? <button className="btn-text" onClick={closeExample}>Close the example</button>
-          : <button className="btn-text" onClick={clear} disabled={!draft.text && !draft.analysis}>Clear draft</button>}
+    <div className={`flex min-h-dvh flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0 ${step === "Brief" ? "print:hidden" : ""}`}>
+      <a href="#main" className="sr-only focus:not-sr-only focus:bg-card focus:p-3">Skip to content</a>
+      <header className="on-ink sticky top-0 z-20 bg-ink text-white [@media(max-height:480px)]:static print:static">
+        <div className="wrap flex h-14 items-center justify-between gap-2 sm:h-16">
+          <Brand />
+          {/* A thumb reaches the bottom of a phone more easily, so the steps are there on small screens. */}
+          <nav aria-label="Steps" className="fixed inset-x-0 bottom-0 bg-ink pb-[env(safe-area-inset-bottom)] sm:static sm:pb-0 print:hidden">
+            <ol className="mx-auto flex max-w-lg px-1 py-1.5 sm:gap-1 sm:p-0">
+              {STEPS.map((s, i) => (
+                <li key={s} className="min-w-0 flex-1 sm:flex-none">
+                  <button onClick={() => go(s)} disabled={(!ready && s !== "Paste") || busy === "analyze"} aria-current={s === step ? "step" : undefined}
+                    className={`flex min-h-13 w-full flex-col items-center justify-center rounded-lg text-xs font-semibold transition-colors sm:min-h-11 sm:flex-row sm:gap-1.5 sm:px-2 sm:text-sm md:px-2.5 md:text-base lg:px-4 ${s === step ? "bg-white text-ink" : "text-mist enabled:hover:bg-ink-2 enabled:hover:text-white disabled:opacity-60"}`}>
+                    <span className="text-base leading-tight font-bold sm:hidden md:inline">{i + 1} </span>{s}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          {own ? <button className={barButton} onClick={closeExample}>Close the example</button>
+            : <button className={barButton} onClick={clear} disabled={!draft.text && !draft.analysis}>Clear draft</button>}
+        </div>
       </header>
 
-      <main id="main" ref={main} tabIndex={-1} className="flex-1 py-8 outline-none">
+      <main id="main" ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {own && (
-          <p role="note" className="mb-6 rounded-lg border border-ask bg-ask-bg p-3 text-ask">
-            <strong>Saved example, recorded on {recordedOn}. The AI is not running now.</strong>{" "}
-            The message is invented. Your own draft is safe and comes back when you close the example.
-          </p>
+          <div role="note" className="bg-ask-bg text-ask">
+            <p className="wrap py-2.5 text-sm sm:text-base">
+              <strong>Saved example, recorded on {recordedOn}. The AI is not running now.</strong>{" "}
+              The message is invented. Your own draft is safe and comes back when you close the example.
+            </p>
+          </div>
         )}
-        {waking && !own && <p role="status" className="card mb-6 p-3">Starting the server. This can take about one minute.</p>}
-        {step !== "Paste" && notice && <p className="mb-6 rounded-lg bg-ask-bg p-3 font-semibold text-ask">{notice}</p>}
+        {waking && !own && <p role="status" className="bg-card"><span className="wrap block py-2.5">Starting the server. This can take about one minute.</span></p>}
         {step === "Paste" && (
-          <>
-            <Paste text={draft.text} busy={busy === "analyze"} setText={(text) => update({ text })} submit={analyze}
-              example={!!own} openExample={openExample} />
-            <div className="mx-auto mt-6 max-w-3xl space-y-4">
-              {busy === "analyze" && <Working steps={["Reading the message", "Checking every quote against the message", "Checking what is missing", "Still working"]} />}
-              {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={analyze} openExample={openExample} />}
-              {!busy && !errors.analyze && !ready && notice && draft.text === draft.message && <p role="alert" className="card bg-ask-bg p-4 font-semibold text-ask">{notice}</p>}
-            </div>
-          </>
+          <Paste text={draft.text} busy={busy === "analyze"} setText={(text) => update({ text })} submit={analyze}
+            example={!!own} openExample={openExample}>
+            {busy === "analyze" && <Working steps={["Reading the message", "Checking every quote against the message", "Checking what is missing", "Still working"]} />}
+            {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={analyze} openExample={openExample} />}
+            {!busy && !errors.analyze && !ready && notice && draft.text === draft.message && <p role="alert" className="rounded-lg bg-ask-bg p-4 font-semibold text-ask">{notice}</p>}
+          </Paste>
         )}
+        {step !== "Paste" && <div key={step} className="wrap enter flex-1 py-6 sm:py-10">
+        {notice && <p className="mb-6 rounded-lg bg-ask-bg p-3 font-semibold text-ask">{notice}</p>}
         {step === "Review" && <Review draft={draft} selected={selected} select={setSelected} go={go} placeWords={placeWords} undoBar={undoBar} />}
         {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
         {step === "Questions" && (
@@ -233,9 +238,10 @@ export function App() {
           <Reply draft={draft} example={!!own} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}
             setReply={(text) => update({ reply: text })} submit={reply} decide={decide} />
         )}
+        </div>}
       </main>
       <p aria-live="polite" className="sr-only">{spoken}</p>
-      <footer className="border-t border-line py-4 text-sm text-soft">
+      <footer className="wrap py-5 text-sm text-soft">
         The AI suggests. Our code checks every quote. You decide what to send. Made for the CodeOfDuty Hackathon.
       </footer>
     </div>

@@ -1,7 +1,7 @@
 // The page that the client opens. It never reads or changes a saved draft, and it calls no server.
 import { useEffect, useState } from "react";
 import { type Asked, MAX_ANSWER, answersText, readLink } from "./link";
-import { CopyButton } from "./ui";
+import { Brand, CopyButton } from "./ui";
 
 interface Given { choice: string | null; text: string } // `choice` is an option, "" for "Something else", or null.
 
@@ -24,14 +24,14 @@ export function Answer() {
   const count = text ? text.split("\n").length : 0;
 
   return (
-    <div className="mx-auto min-h-screen max-w-2xl px-4 py-6 sm:px-6">
-      <p className="font-serif text-xl font-bold">Clarify<span className="bg-marker px-0.5">Brief</span></p>
-      <main className="py-6">
+    <div className="min-h-dvh pb-[env(safe-area-inset-bottom)]">
+      <header className="on-ink bg-ink text-white"><div className="mx-auto flex h-14 max-w-2xl items-center px-4 sm:h-16 sm:px-6"><Brand /></div></header>
+      <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
         {asked === "reading" ? <p role="status">Opening the questions…</p> : asked === null ? (
           <p role="alert" className="card bg-ask-bg p-4 font-semibold text-ask">This link is incomplete. Ask for a new one.</p>
         ) : (
           <>
-            <h1 className="text-3xl font-bold">Questions about your project</h1>
+            <h1 className="title">Questions about your project</h1>
             <p className="mt-3 rounded-lg bg-ask-bg p-3 font-semibold text-ask">
               These questions came from the person who sent you this link. Do not enter passwords or card details.
             </p>
@@ -39,15 +39,15 @@ export function Answer() {
             <ol className="mt-6 space-y-4">
               {asked.map((q, i) => (
                 <li key={i}>
-                  <fieldset className="card p-4">
+                  <fieldset className="card min-w-0 p-4 sm:p-6">
                     <legend className="contents">
-                      <span id={`question-${i}`} className="block font-semibold break-words">{i + 1}. {q.text}</span>
+                      <span id={`question-${i}`} className="block text-lg leading-snug font-semibold break-words">{i + 1}. {q.text}</span>
                     </legend>
                     {q.options.length > 0 && (
                       <div className="mt-3 space-y-2">
                         {[...q.options, ""].map((o) => (
-                          <label key={o} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line bg-white px-3 py-2 has-checked:border-ink has-checked:bg-marker/40">
-                            <input type="radio" name={`answer-${i}`} className="size-5 shrink-0 accent-ink" checked={given[i].choice === o} onChange={() => set(i, { choice: o })} />
+                          <label key={o} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-edge bg-white px-3 py-2 transition-colors hover:bg-paper has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+                            <input type="radio" name={`answer-${i}`} className="size-5 shrink-0 accent-ink-2" checked={given[i].choice === o} onChange={() => set(i, { choice: o })} />
                             <span className="min-w-0 break-words">{o || "Something else"}</span>
                           </label>
                         ))}
@@ -64,7 +64,8 @@ export function Answer() {
                 </li>
               ))}
             </ol>
-            <div className="card mt-6 p-4">
+            <div className="card mt-6 p-4 sm:p-6">
+              <div aria-hidden="true" className="meter mb-3 flex gap-1">{asked.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < count ? "bg-ink" : "bg-line"}`} />)}</div>
               <p className="font-semibold">{count} of {asked.length} answered</p>
               {count > 0 ? (
                 <>

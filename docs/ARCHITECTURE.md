@@ -14,13 +14,13 @@ flowchart LR
   R --> B
   B <--> L[(Draft in the browser)]
 
-  style B fill:#fff0d1,stroke:#8a4b00,stroke-width:2px,color:#1d1b16
-  style L fill:#fff0d1,stroke:#8a4b00,color:#1d1b16
-  style M fill:#fffefa,stroke:#5b564a,color:#1d1b16
-  style S fill:#fffefa,stroke:#5b564a,color:#1d1b16
-  style A fill:#fffefa,stroke:#5b564a,color:#1d1b16
-  style C fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
-  style R fill:#e2f3e7,stroke:#1a6b3c,stroke-width:3px,color:#1a6b3c
+  style B fill:#ffeccb,stroke:#854600,stroke-width:2px,color:#141b34
+  style L fill:#ffeccb,stroke:#854600,color:#141b34
+  style M fill:#ffffff,stroke:#4c5571,color:#141b34
+  style S fill:#ffffff,stroke:#4c5571,color:#141b34
+  style A fill:#ffffff,stroke:#4c5571,color:#141b34
+  style C fill:#141b34,stroke:#ffe14a,stroke-width:2px,color:#ffffff
+  style R fill:#dff4e6,stroke:#14663a,stroke-width:3px,color:#14663a
 ```
 
 ## 🧩 Parts

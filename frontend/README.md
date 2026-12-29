@@ -10,6 +10,7 @@ The website, built with React, TypeScript, Vite and Tailwind CSS.
 | `download.tsx` | The printed brief and the Word file |
 | `example.ts`, `example.json` | The saved example. Never edit the JSON by hand |
 | `draft.ts` | Saves the draft in the browser and applies accepted changes |
+| `fonts/` | The two typefaces and their licences |
 | `style.css` | Colours and shared styles. Yellow highlight always means the client's exact words |
 
 | Command | Use |
@@ -19,4 +20,4 @@ The website, built with React, TypeScript, Vite and Tailwind CSS.
 | `npm run build` | Check the types and build the website |
 | `npm run test:e2e` | Test the whole workflow in a browser |
 
-[Architecture](../docs/ARCHITECTURE.md) · [Development](../docs/DEVELOPMENT.md)
+[Design](../docs/DESIGN.md) · [Architecture](../docs/ARCHITECTURE.md) · [Development](../docs/DEVELOPMENT.md)
