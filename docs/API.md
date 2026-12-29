@@ -17,7 +17,7 @@ The website uses these routes. Data shapes are in [`backend/clarify/models.py`](
 
 `me` is a list of the names on the builder's side. Without it, the whole text counts as the client's.
 
-A message or reply can have 5,000 characters. A conversation can have 12,000, of which 5,000 may be the client's. Each visitor can send 40 requests in 10 minutes, and the whole service can make 600 AI calls a day. Both limits are settings, listed in [`.env.example`](../.env.example).
+A message or reply can have 5,000 characters. A conversation can have 12,000, of which 5,000 may be the client's. Each visitor can send 40 requests in 10 minutes and 200 AI checks a day, and the whole service can make 600 AI calls a day. These limits are settings, listed in [`.env.example`](../.env.example).
 
 ## 🚨 Errors
 

@@ -5,6 +5,9 @@ Changes that users or developers would notice, newest first. The layout follows 
 ## Unreleased
 
 ### ✨ Added
+- The app knows the kind of work: it asks an app for its screens, and does not ask which pages or hosting a poster, a video or a translation needs.
+- 23 more invented test messages, with orders to the AI hidden in requests, chats, replies and later messages.
+- A daily limit for each visitor, so that one person cannot use up the AI credit for everybody.
 - Checking a message again keeps your changed brief as a separate draft.
 - The client's answers survive a reload of the answer page, and can be deleted there.
 - Choose which copied list of questions a reply answers, so that "3. Yes" goes to the right one.
@@ -61,6 +64,10 @@ Changes that users or developers would notice, newest first. The layout follows 
 - A model that hangs no longer uses up the time of the next one.
 
 ### 🐛 Fixed
+- Amounts, dates and sizes such as "100000-150000 rupees" are no longer hidden as phone numbers. A point with hidden words is never Confirmed.
+- Dates that do not exist or are in the past are Unclear, with the reason.
+- "Tell me the price by Friday" is no longer a deadline or a budget, and "about 6 hours" no longer makes the rest of the sentence unclear.
+- An error on the server can no longer print a client's words in the host's log.
 - "You will buy the domain" no longer counts as an answer to where the site is hosted.
 - **Copy brief** now has the client's words beside each confirmed point, like the PDF and the Word file.
 - After you accept or reject a change, the keyboard continues at the next one.

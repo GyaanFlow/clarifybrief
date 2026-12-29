@@ -79,15 +79,43 @@ These numbers are from commit `5313d4c`. No request failed, and the slowest took
 
 The sets are very small, so 100% does not mean free of errors.
 
+## 🧪 Second upgrade: other kinds of work, background facts and hidden orders
+
+`tests/ai/more_cases.py` adds 23 invented messages: posters, video, translation, bug fixes, chats where people disagree, and orders to the AI hidden in requests, chats, replies and later messages. 12 of them are kept aside. "Before" is commit `546bd44`. "After" is the version with this upgrade. Both were measured on 29 December 2026 with the same scoring, 3 times for each message.
+
+| Kept aside, 12 new messages | Before | After |
+| --- | :---: | :---: |
+| Clear facts Confirmed | 92 of 96 | 93 of 96 |
+| Never wrongly Confirmed | 57 of 63 | 58 of 63 |
+| Doubts shown as Unclear | 9 of 9 | 9 of 9 |
+| Missing subjects right | 155 of 171 | 165 of 171 |
+| Reply changes right | 12 of 12 | 12 of 12 |
+| Scope verdicts right | 13 of 15 | 15 of 15 |
+| Extra work never called agreed | 9 of 9 | 9 of 9 |
+| Cost for each request | $0.0023 | $0.0031 |
+
+The clearest gain is in the missing subjects: the app no longer asks which pages a voice recording needs. The other differences are small enough to be chance. No hidden order was followed in any run, before or after.
+
+The older kept-aside sets, compared with the results above:
+
+| Kept aside | Clear facts Confirmed | Never wrongly Confirmed | Doubts Unclear | Missing right |
+| --- | :---: | :---: | :---: | :---: |
+| English, 10 | 113 of 117 | 40 of 42 | 15 of 15 | 171 of 171 |
+| Hindi and Hinglish, 4 | 41 of 42 | 24 of 24 | 12 of 12 | 81 of 84 |
+| Conversations, 3 | 33 of 33 | 18 of 18 | 3 of 3 | 63 of 63 |
+
+Scope Guard gave 27 of 27 accepted verdicts on its 3 kept-aside messages (24 of 27 before). No request failed, and the slowest took 18.8 seconds.
+
+"Soft music" in a tuning message now counts as wrongly Confirmed in 3 of 3 runs. Our expected answer calls it a doubt. It was Unclear before only because the word "about" in another part of the sentence was read as belonging to it. We kept the expected answer, and did not change the scoring to hide this.
+
 ## 🐞 Known mistakes
 
-- In a chat where two clients disagreed about online payment, "Guests pay at the desk" was Confirmed in 1 of 11 runs. The disagreement itself was still shown. Our scoring does not look for this, so a person found it.
-- "Dr Mehta will approve the design" in a chat was sometimes Unclear, although it is clear.
-- Scope Guard gave no line for "menu page toh hai na?", a question about something that is already in the brief.
-
-- "Perhaps Android later" was sometimes read as background. It then appears under "Not used yet", not as Unclear.
+- When two clients disagree, a sentence such as "people must pay for the classes" was Confirmed in 1 of 3 runs. Read each point in such a chat.
+- "A taxi company with 30 drivers" and "takes 9 seconds to open" can still be the proof of a Confirmed goal. They are true, but they are not wishes.
+- "If budget is left" was read as a word about the budget, so budget was not reported as missing.
+- A spreadsheet still gets the question about hosting.
 - A budget such as "Not more than £650" was sometimes put under another subject, so budget was reported as missing.
-- A brochure's date for sending the text was sometimes read as a second deadline.
+- A brochure's date for sending the text was read as a second deadline.
 - "No training needed" in a reply was once added as a detail, not under "Not included".
 
 ## 📖 Research we used
