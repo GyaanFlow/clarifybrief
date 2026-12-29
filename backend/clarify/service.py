@@ -31,12 +31,12 @@ async def _check_meaning(
         if asked and pair["id"] in asked:
             pair["question"] = asked[pair["id"]]
     try:
-        verdicts = await claude.supports(pairs, trace)
+        verdicts = await claude.supports(pairs, mask_contacts(text), trace)
         # The small model says some points are not proven: only those go to a larger model for a second opinion.
         disputed = [pair for pair in pairs if verdicts.get(pair["id"]) is False]
         if disputed and len(claude.models) > 1:
             try:
-                verdicts |= await claude.supports(disputed, trace, start=1)
+                verdicts |= await claude.supports(disputed, mask_contacts(text), trace, start=1)
             except AiUnavailable:
                 pass  # Keep the stricter answer.
     except AiUnavailable:
@@ -64,15 +64,17 @@ async def analyze(claude: Claude, message: str) -> AnalyzeResponse:
     meaning_checked = await _check_meaning(claude, message, points, trace)
     rules.mark_conflicts(points)
     quotes_found = len(points)
-    rules.add_uncovered_vague_words(points, vague)
-    unused = rules.unused_parts(masked, points)
+    rules.add_uncovered_vague_words(points, vague, checked.background)
+    unused = [*rules.unused_parts(masked, points, checked.background), *checked.background]
+    unused.sort(key=lambda s: s.start)
     points += rules.missing_points(points, message)
     notice = None
     if not extraction.in_english:
         notice = "This message does not look like English. ClarifyBrief is built for English, so check every point."
     return AnalyzeResponse(
-        points=points, vague_words=vague, questions=questions_for(points), unused=unused, quotes_found=quotes_found,
-        rejected=checked.rejected, meaning_checked=meaning_checked, notice=notice, ai_calls=trace,
+        points=points, vague_words=vague, questions=questions_for(points), unused=unused,
+        background=checked.background, quotes_found=quotes_found, rejected=checked.rejected, meaning_checked=meaning_checked, notice=notice,
+        ai_calls=trace,
     )  # fmt: skip
 
 

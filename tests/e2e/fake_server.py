@@ -47,6 +47,9 @@ class Scripted(FakeAnthropic):
     async def create(self, **request):
         text, fields = request["messages"][0]["content"], request["output_config"]["format"]["schema"]["properties"]
         self.answers = {"plan": None, "reply": REPLY, "extract": ANSWERS["bakery" if "bakery" in text else "nothing"]}
+        if "planned for 1 June" in text:
+            old = pt("deadline", "Deadline: 1 June", "Our old site was planned for 1 June") | {"standing": "background"}
+            self.answers["extract"] = {"in_english": True, "points": [*ANSWERS["bakery"]["points"], old]}
         if "BROKEN" in text:
             self.answers["extract"] = ("refusal", "")
         if "decisions" in fields:

@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass, field
 
-from .models import AiPoint, Category, Kind, Label, Point, Source, Span, VagueWord
+from .models import AiPoint, Category, Kind, Label, Point, Source, Span, Standing, VagueWord
 from .text import around, find_quote, sentence_around, without_list_numbers, words_before
 from .words import (
     AFTER_HEDGE, CONDITION, FILLER, HEDGES, LATER, NEGATION, NEW_CLAUSE, PAST, REPLACED, TOO_MUCH, find_vague,
@@ -96,6 +96,7 @@ _INFO_QUESTION = re.compile(
     r"|(?:can|could|would|will) you also|can we also|is it possible)\b",
     re.I,
 )
+UNDECIDED = "The client does not seem to have decided this yet."
 NOT_IN_WORDS = "A number, date or currency in this point is not in the client's words."
 _LOOSE_COMPARISON = re.compile(r"\b(?:same as|similar to|something like|just like)\b", re.I)
 
@@ -110,13 +111,17 @@ _OR_AFTER = re.compile(r"^\s*,?\s*or\b(?!\s+so\b)", re.I)
 _AFTER_DATE = re.compile(r"\b(?:after|not before|no earlier than)\s+(?:the\s+)?$", re.I)
 
 
+def _after_no(before: str) -> str | None:
+    """The words between the last "no" of this sentence and the quote, if both belong to one clause."""
+    found = list(NEGATION.finditer(before))
+    between = before[found[-1].end() :] if found else ""
+    return between if found and not NEW_CLAUSE.search(between) else None
+
+
 def _in_negated_list(before: str, after: str) -> bool:
     """"We don't want pop-ups, ads or a blog" rules out all three, although commas stand between them."""
-    found = list(NEGATION.finditer(before))
-    if not found:
-        return False
-    between = before[found[-1].end() :]
-    return not NEW_CLAUSE.search(between) and bool(re.search(r"\bn?or\b", between + re.split(r"[.,;]", after)[0], re.I))
+    between = _after_no(before)
+    return between is not None and bool(re.search(r"\bn?or\b", between + re.split(r"[.,;]", after)[0], re.I))
 
 
 def _changed_by_sentence(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> str | None:
@@ -145,9 +150,10 @@ def _changed_by_sentence(text: str, point: AiPoint, spans: list[Span], kind: Kin
             _AFTER_DATE.search(sentence[: len(before) + m.start()]) for m in re.finditer(r"\d+", quote)
         ):
             return "This is a date to wait for, not a date to finish by."
-        if kind == Kind.deliverable:
+        if kind == Kind.deliverable or point.category == Category.features:
             if later := LATER.search(words_before(text, span) + quote + clause_after):
                 return f"“{later.group()}” shows that this may not be part of the first version."
+        if kind == Kind.deliverable:
             if PAST.search(before):
                 return "The client may be describing what they already have or had."
             half = re.search(r"\bor\b", quote, re.I) and not re.search(r"\bor\b", point.statement, re.I)
@@ -183,7 +189,8 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
             return f"“{vague.word}” does not say exactly what is included."
 
     if kind == Kind.exclusion:
-        if not (NEGATION.search(quote) or any(NEGATION.search(b) for b in before)):
+        listed = any(_after_no(around(text, s)[0]) is not None for s in spans)
+        if not (listed or NEGATION.search(quote) or any(NEGATION.search(b) for b in before)):
             return "The client's words do not clearly say that this is not included."
     elif any(NEGATION.search(b) for b in before) and not NEGATION.search(quote):
         return "The words just before this quote say “no” or “not”."
@@ -197,6 +204,8 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
         return problem
     if point.category == Category.budget and numbers_in(quote) and not _currencies_in(quote):
         return "The client gave an amount but no currency."
+    if point.standing == Standing.undecided:
+        return UNDECIDED
     return None
 
 
@@ -210,6 +219,7 @@ _NEVER_BUILT = {Category.audience, Category.style, Category.start_date, Category
 class Checked:
     points: list[Point] = field(default_factory=list)
     rejected: int = 0
+    background: list[Span] = field(default_factory=list)
 
 
 def _own_words(text: str, span: Span, repeated: list[Span]) -> bool:
@@ -238,9 +248,12 @@ def check_points(
         if not spans or not ai_point.statement.strip():
             result.rejected += 1
             continue
+        if ai_point.standing == Standing.background:
+            result.background += spans[:1]
+            continue
         quote = text[spans[0].start : spans[0].end]
         kind = ai_point.kind
-        if kind == Kind.deliverable and NEGATION.search(quote) and not HEDGES.search(quote):
+        if kind == Kind.deliverable and _after_no(quote) is not None and not HEDGES.search(quote):
             kind = Kind.exclusion
         category = ai_point.category
         if kind == Kind.deliverable and category in _NEVER_BUILT:
@@ -293,13 +306,14 @@ def mark_conflicts(points: list[Point]) -> None:
                 p.label, p.reason = Label.unclear, CONFLICT_REASON
 
 
-def add_uncovered_vague_words(points: list[Point], vague: list[VagueWord]) -> None:
+def add_uncovered_vague_words(points: list[Point], vague: list[VagueWord], background: list[Span] = ()) -> None:
     """The AI may skip a vague word. Our list never does."""
     seen: set[str] = set()
     for v in vague:
         covered = any(
             p.label == Label.unclear and any(s.start <= v.start and v.end <= s.end for s in p.spans) for p in points
         )
+        covered = covered or any(s.start <= v.start and v.end <= s.end for s in background)
         if covered or v.word.lower() in seen:
             continue
         seen.add(v.word.lower())
@@ -320,12 +334,11 @@ _PIECE_END = re.compile(r"[.!?,;:]+(?=\s|$)|\n|\b(?:and|but|also|plus)\b", re.I)
 _WORD = re.compile(r"\w+(?:['\u2019-]\w+)*")
 
 
-def unused_parts(text: str, points: list[Point]) -> list[Span]:
+def unused_parts(text: str, points: list[Point], background: list[Span] = ()) -> list[Span]:
     """Client words that no point covers, so that nothing is dropped without a warning. Some will be small talk."""
     covered = [False] * len(text)
-    for p in points:
-        for s in p.spans:
-            covered[s.start : s.end] = [True] * (s.end - s.start)
+    for s in [*(s for p in points for s in p.spans), *background]:
+        covered[s.start : s.end] = [True] * (s.end - s.start)
 
     found: list[Span] = []
     start = 0

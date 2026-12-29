@@ -71,6 +71,14 @@ def _segment(text: str, span: Span, breaks: re.Pattern[str]) -> tuple[int, int]:
     return start, end
 
 
+def _without_last_mark(text: str, span: Span) -> Span:
+    """A quote can include its own final punctuation. Without this, "after" would be the next sentence."""
+    end = span.end
+    while end > span.start + 1 and not text[end - 1].isalnum():
+        end -= 1
+    return Span(start=span.start, end=end)
+
+
 def words_before(text: str, span: Span) -> str:
     """The part of the same clause that comes before the quote."""
     start, _ = _segment(text, span, _CLAUSE_BREAK)
@@ -79,15 +87,12 @@ def words_before(text: str, span: Span) -> str:
 
 def around(text: str, span: Span) -> tuple[str, str, str]:
     """What the same sentence says before and after the quote, and what the same clause says after it."""
+    span = _without_last_mark(text, span)
     start, stop = _segment(text, span, _SENTENCE_BREAK)
     _, clause_stop = _segment(text, span, _CLAUSE_BREAK)
     return text[start : span.start], text[span.end : stop], text[span.end : clause_stop]
 
 
 def sentence_around(text: str, span: Span) -> str:
-    # A quote can include its own final punctuation, so search from its last letter.
-    end = span.end
-    while end > span.start + 1 and not text[end - 1].isalnum():
-        end -= 1
-    start, stop = _segment(text, Span(start=span.start, end=end), _SENTENCE_BREAK)
+    start, stop = _segment(text, _without_last_mark(text, span), _SENTENCE_BREAK)
     return text[start:stop].strip()

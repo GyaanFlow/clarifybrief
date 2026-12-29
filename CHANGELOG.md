@@ -24,8 +24,19 @@ Changes that users or developers would notice, newest first. The layout follows 
 - "Why it is Confirmed": select a confirmed point to see which checks it passed.
 - A sample message that tries to trick the AI.
 - Undo after removing a point or a question.
+- 30 invented test requests and a script that measures the real AI on them, with the results in `docs/AI_QUALITY.md`.
+- "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
+
+### Changed
+- The second AI check reads the whole message, so it notices when the client changes or doubts something elsewhere.
+- A larger model gets the list of problems to repair, and the ladder stops when it does no better.
+- A model that hangs no longer uses up the time of the next one.
 
 ### Fixed
+- A value that the client replaced ("the budget was $4,000, now $5,500") no longer looks like a contradiction.
+- A quote that ends with a full stop is no longer judged by the sentence after it.
+- "We have no photos, so please find some" is no longer read as something the client does not want.
+- A client can no longer close the tag around their message to write outside it.
 - A point is no longer Confirmed when the rest of the sentence changes it: ranges and choices ("5-7 pages", "20 March or 5 April"), conditions ("if there is time"), "later", "instead of", what the old site had, and lists of things the client does not want.
 - Reply Loop: two answers about one subject are both kept, and a bare "Yes" can settle only the point that its question was about. The question is shown beside the "Yes".
 - Two different finish dates are found even when one is written as "launch by".
