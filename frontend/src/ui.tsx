@@ -19,9 +19,9 @@ export function Badge({ point }: { point: Pick<Point, "label" | "source"> }) {
   );
 }
 
-interface CopyProps { text: string; children: ReactNode; say: (s: string) => void; copied?: () => void }
+interface CopyProps { text: string; children: ReactNode; say: (s: string) => void; copied?: () => void; plain?: boolean }
 
-export function CopyButton({ text, children, say, copied }: CopyProps) {
+export function CopyButton({ text, children, say, copied, plain }: CopyProps) {
   const [state, setState] = useState<"" | "copied" | "blocked">("");
   async function copy() {
     copied?.(); // Also when copying is blocked, because the visitor then copies the text by hand.
@@ -37,7 +37,7 @@ export function CopyButton({ text, children, say, copied }: CopyProps) {
   }
   return (
     <>
-      <button className="btn-main" onClick={copy}>{state === "copied" ? "✓ Copied" : children}</button>
+      <button className={plain ? "btn-plain" : "btn-main"} onClick={copy}>{state === "copied" ? "✓ Copied" : children}</button>
       {state === "blocked" && (
         <textarea className="field mt-2 h-40" readOnly value={text} aria-label="Text to copy" onFocus={(e) => e.target.select()} />
       )}
