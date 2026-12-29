@@ -400,8 +400,22 @@ _NOT_ONLINE = re.compile(
 _PAGE = re.compile(r"\b(?:\w*pages?|screens?|sections?|tabs?)\b", re.I)
 
 
+_DOMAIN = re.compile(r"\b(?:sub)?domains?\b|\bweb ?address(?:es)?\b|\burl\b", re.I)
+_HOSTING = re.compile(
+    r"\b(?:host\w*|servers?|cloud|aws|azure|vps|vercel|netlify|heroku|wix|shopify|squarespace|webflow|wordpress)\b", re.I
+)
+
+
+def _only_domain(point: Point) -> bool:
+    """"You will buy the domain" settles the web address. It does not say where the site is hosted."""
+    text = f"{point.statement} {point.quote or ''}"
+    return point.category == Category.hosting and bool(_DOMAIN.search(text)) and not _HOSTING.search(text)
+
+
 def answers_subject(point: Point) -> bool:
     """A number of something else, such as "25 products", does not say which pages are needed."""
+    if _only_domain(point):
+        return False
     if point.kind == Kind.exclusion:
         return False
     text = f"{point.statement} {point.quote or ''}"

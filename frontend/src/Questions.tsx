@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { ApiError } from "./api";
-import { type Draft, questionsText, splitQuestions } from "./draft";
+import { type Draft, MAX_CHOICES, MAX_QUESTION, choices, questionsText, splitQuestions } from "./draft";
 import { MAX_QUESTIONS, makeLink } from "./link";
 import type { BuilderTest, Question } from "./types";
 import { PlansLoading, PlansPicture, Tick, Working } from "./Loading";
@@ -13,17 +13,24 @@ interface Props {
   run: () => void;
   show: (what: Partial<Pick<Draft, "showAll" | "showExtras">>) => void;
   remove: (q: Question) => void;
+  save: (q: Question | null, text: string, options: string[]) => void;
   undoBar: ReactNode;
   setSent: (q: Question[]) => void;
   go: (s: Draft["step"]) => void;
   say: (s: string) => void;
 }
 
-export function Questions({ draft, busy, error, run, show, remove, undoBar, setSent, go, say }: Props) {
+export function Questions({ draft, busy, error, run, show, remove, save, undoBar, setSent, go, say }: Props) {
   const { questions, showAll, showExtras, builder } = draft;
   const { main, extras, shown } = splitQuestions(draft);
   const linked = shown.slice(0, MAX_QUESTIONS);
   const [link, setLink] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null); // A question's id, or "new".
+  /** The form is gone after this, so keyboard users continue at the button that opened it. */
+  const close = (id: string) => {
+    setEditing(null);
+    requestAnimationFrame(() => document.getElementById(id)?.focus());
+  };
   const wanted = JSON.stringify(linked);
   // Made in advance, because some browsers allow copying only at the moment of the click.
   useEffect(() => {
@@ -35,18 +42,24 @@ export function Questions({ draft, busy, error, run, show, remove, undoBar, setS
   return (
     <section aria-labelledby="questions-title">
       <h1 id="questions-title" className="title">Questions for your client</h1>
-      <p className="mt-3 text-soft">Most important first. Remove any that you do not want to send.</p>
+      <p className="mt-3 text-soft">Most important first. Change the wording, add your own, or remove any that you do not want to send.</p>
       <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:gap-10">
         <div className="min-w-0">
           {questions.length === 0 && <div className="card flex items-center gap-4 p-5"><Tick /><p className="text-lg font-semibold">There are no open questions.</p></div>}
           {undoBar}
           <ol className="card divide-y divide-line empty:hidden">
-            {shown.map((q, i) => (
+            {shown.map((q, i) => editing === q.id ? (
+              <li key={q.id} className="p-4 sm:px-6 sm:py-5">
+                <QuestionForm of={q} save={(text, options) => { save(q, text, options); close(`edit-${q.id}`); }} cancel={() => close(`edit-${q.id}`)} />
+              </li>
+            ) : (
               <li key={q.id} className="p-4 sm:px-6 sm:py-5">
                 <div className="flex items-start justify-between gap-3">
                   <p className="flex min-w-0 gap-3 text-lg leading-snug font-semibold"><span className="min-w-5 tabular-nums">{i + 1}.</span><span className="min-w-0 break-words">{q.text}</span></p>
-                  <button id={`remove-${q.id}`} className="btn-text -my-2 -mr-2 text-sm" onClick={() => remove(q)}
-                    aria-label={`Remove question: ${q.text}`}>Remove</button>
+                  <span className="-my-2 -mr-2 flex shrink-0 flex-col text-sm sm:flex-row">
+                    <button id={`edit-${q.id}`} className="btn-text" onClick={() => setEditing(q.id)} aria-label={`Edit question: ${q.text}`}>Edit</button>
+                    <button id={`remove-${q.id}`} className="btn-text" onClick={() => remove(q)} aria-label={`Remove question: ${q.text}`}>Remove</button>
+                  </span>
                 </div>
                 {q.options.length > 0 && (
                   <ul className="mt-3 flex flex-wrap gap-2 pl-8">
@@ -71,6 +84,9 @@ export function Questions({ draft, busy, error, run, show, remove, undoBar, setS
               </button>
             )}
           </div>
+          {editing === "new"
+            ? <div className="card mt-4 p-4 sm:px-6 sm:py-5"><QuestionForm save={(text, options) => { save(null, text, options); close("add-question"); }} cancel={() => close("add-question")} /></div>
+            : <button id="add-question" className="btn-text mt-2" onClick={() => setEditing("new")}>Add your own question</button>}
           {questions.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
               <CopyButton text={questionsText(shown)} say={say} copied={() => setSent(shown)}>Copy {shown.length} {shown.length === 1 ? "question" : "questions"}</CopyButton>
@@ -104,6 +120,27 @@ export function Questions({ draft, busy, error, run, show, remove, undoBar, setS
         </div>
       </div>
     </section>
+  );
+}
+
+function QuestionForm({ of, save, cancel }: { of?: Question; save: (text: string, options: string[]) => void; cancel: () => void }) {
+  const [text, setText] = useState(of?.text ?? "");
+  const [answers, setAnswers] = useState(of?.options.join("\n") ?? "");
+  return (
+    <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (text.trim()) save(text.trim(), choices(answers)); }}
+      onKeyDown={(e) => e.key === "Escape" && cancel()}>
+      <label className="grid gap-1 font-semibold">Question
+        <textarea autoFocus className="field h-24 resize-y font-normal" value={text} maxLength={Math.max(MAX_QUESTION, of?.text.length ?? 0)} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <label className="grid gap-1 font-semibold">Answer choices (optional)
+        <textarea className="field h-28 resize-y font-normal" value={answers} onChange={(e) => setAnswers(e.target.value)} />
+        <span className="text-sm font-normal text-soft">One on each line, up to {MAX_CHOICES}.</span>
+      </label>
+      <div className="flex gap-2">
+        <button className="btn-main" disabled={!text.trim()}>Save question</button>
+        <button type="button" className="btn-plain" onClick={cancel}>Cancel</button>
+      </div>
+    </form>
   );
 }
 

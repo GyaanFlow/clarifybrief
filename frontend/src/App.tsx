@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Brief } from "./Brief";
 import { PrintedBrief } from "./download";
-import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, save, splitQuestions, stillOpen } from "./draft";
+import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, ownQuestion, save, splitQuestions, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { ReviewLoading } from "./Loading";
 import { Footer, InfoPage, Menu, PAGES, usePage } from "./Pages";
@@ -151,6 +151,13 @@ export function App() {
   const removeQuestion = (q: Question) =>
     remove(q.text, `remove-${q.id}`, { questions: draft.questions.filter((x) => x.id !== q.id), dropped: [...draft.dropped, q.id] });
 
+  /** Changes the wording of a question, or adds a new one when there is no question yet. */
+  function saveQuestion(q: Question | null, text: string, options: string[]) {
+    if (!q) update({ questions: [ownQuestion(text, options), ...draft.questions] });
+    else update({ questions: draft.questions.map((x) => (x.id === q.id ? { ...x, text, options } : x)), rewritten: { ...draft.rewritten, [q.id]: { text, options } } });
+    say(q ? "Question changed" : "Question added");
+  }
+
   /** Client words that no point covers: add them to the brief, ask about them or hide them. */
   function placeWords(words: string, span: Span, action: "add" | "ask" | "ignore") {
     const unused = draft.unused.filter((s) => s.start !== span.start);
@@ -270,7 +277,7 @@ export function App() {
         {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
         {step === "Questions" && (
           <Questions draft={draft} busy={busy === "builder"} error={errors.builder ?? null} run={builder} go={go} say={say}
-            show={update} remove={removeQuestion} undoBar={undoBar} setSent={(sent) => { if (!own) update({ sent }); }} />
+            show={update} remove={removeQuestion} save={saveQuestion} undoBar={undoBar} setSent={(sent) => { if (!own) update({ sent }); }} />
         )}
         {step === "Reply" && (
           <Reply draft={draft} example={!!own} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}

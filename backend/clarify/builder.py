@@ -76,6 +76,7 @@ def _settled_text(points: list[Point]) -> str:
 def compare(plans: dict[str, AiPlan], points: list[Point]) -> tuple[list[Plan], list[Difference], list[Question]]:
     settled = _settled_text(points)
     excluded = "\n".join(f"{p.statement} {p.quote or ''}" for p in points if p.kind == Kind.exclusion)
+    hosting_open = any(p.category == "hosting" and p.label == Label.missing for p in points)
     chosen = {size: {str(d) for d in plan.decisions} for size, plan in plans.items()}
     differences: list[Difference] = []
     questions: list[Question] = []
@@ -92,7 +93,7 @@ def compare(plans: dict[str, AiPlan], points: list[Point]) -> tuple[list[Plan], 
         if count == 3:
             # Agreement is not proof: this never confirms a point.
             result = "Same in all three"
-        elif re.search(decision.answered_by, settled, re.I):
+        elif re.search(decision.answered_by, settled, re.I) and not (key == "domain_and_hosting" and hosting_open):
             result = "Already answered"
         else:
             result = "Ask first" if count == 2 else "Ask later"

@@ -47,7 +47,8 @@ test("paste, review, edit and copy", async ({ page }) => {
   await expect(page.getByRole("button", { name: "✓ Copied" })).toBeVisible();
   const brief = await clipboard(page);
   expect(brief).toContain("- Menu page with prices (added by us)");
-  expect(brief).toContain("NOT INCLUDED\n- No blog");
+  expect(brief).toContain("NOT INCLUDED\n- No blog (you wrote “No blog”)");
+  expect(brief).toContain("- Deadline: by 20 March (you wrote “by 20 March”)");
   expect(brief).toContain("Budget: to be confirmed");
   await page.getByRole("button", { name: "Copy checklist" }).click();
   await expect.poll(() => clipboard(page)).toContain("[x] Contact form");
@@ -157,6 +158,31 @@ test("a later reply still uses the question numbers the client received", async 
   await page.getByRole("button", { name: "Accept: Budget: $900" }).click();
   expect(first).toContain("q-missing-budget");
   expect(await reply("2. Yes")).toEqual(first);
+});
+
+test("questions can be reworded and added, and the Builder Test keeps them", async ({ page }) => {
+  await analyse(page);
+  await step(page, "Questions");
+  await page.getByRole("button", { name: "Edit question: What budget range do you have in mind?" }).click();
+  await page.getByRole("textbox", { name: "Question", exact: true }).fill("What can you spend, in rupees?");
+  await page.getByRole("textbox", { name: /^Answer choices/ }).fill("Up to 50,000\n\nMore than 50,000\nUp to 50,000");
+  await shot(page, "4b-edit-question");
+  await page.getByRole("button", { name: "Save question" }).click();
+  await expect(page.getByRole("button", { name: "Edit question: What can you spend, in rupees?" })).toBeFocused();
+  await page.getByRole("button", { name: "Add your own question" }).click();
+  await expect(page.getByRole("button", { name: "Save question" })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Question", exact: true }).fill("Do you have a logo?");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Add your own question" })).toBeFocused();
+
+  await page.getByRole("button", { name: "Run the Builder Test" }).click();
+  await expect(page.getByRole("button", { name: "Run it again" })).toBeVisible();
+  await expect(page.getByText("What budget range")).toHaveCount(0);
+  await page.getByRole("button", { name: "Copy 5 questions" }).click();
+  await expect.poll(() => clipboard(page)).toContain("1. Do you have a logo?");
+  expect(await clipboard(page)).toContain("What can you spend, in rupees?\n   a) Up to 50,000\n   b) More than 50,000\n\n");
 });
 
 test("undo restores a point, its tick and its question", async ({ page }) => {

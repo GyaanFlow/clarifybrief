@@ -1,6 +1,6 @@
 import pytest
 from clarify.models import AiPoint, Category, Label, Question, Span
-from clarify.questions import merge, repeated_in
+from clarify.questions import merge, questions_for, repeated_in
 from clarify.rules import (
     CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in,
     unused_parts, value_of,
@@ -138,6 +138,16 @@ def test_a_logo_has_no_pages_or_hosting():
     asked = {p.category for p in missing_points([], "I need a logo for my cafe")}
     assert Category.budget in asked and not asked & {Category.pages, Category.features, Category.hosting}
     assert Category.pages in {p.category for p in missing_points([], "A website with my logo")}
+
+
+def test_a_domain_alone_does_not_settle_the_hosting():
+    domain = label("You will buy the domain.", "hosting", "Builder buys the domain", "You will buy the domain", "deliverable")
+    points = [domain, *missing_points([domain])]
+    assert Category.hosting in {p.category for p in points if p.label == Label.missing}
+    asked = next(q for q in questions_for(points) if q.id == "q-missing-hosting")
+    assert "web address" not in asked.text and "Only the web address" not in asked.options
+    both = "We already own the domain and pay for hosting"
+    assert Category.hosting not in {p.category for p in missing_points([label(both, "hosting", "Client has both", both)])}
 
 
 def test_contacts_are_hidden_without_moving_text():

@@ -20,6 +20,9 @@ _MISSING: dict[Category, tuple[int, str, tuple[str, ...]]] = {
                        ("Yes, both", "Only the web address", "No, please set them up")),
 }  # fmt: skip
 
+# The web address is known already, so only the hosting is asked about.
+_HOSTING_ONLY = ("Do you already have hosting for the site?", ("Yes", "No, please set it up"))
+
 _UNCLEAR: dict[Category, tuple[int, str]] = {
     Category.style: (72, "Can you send links to two examples whose style you like?"),
     Category.deadline: (92, "What is the latest date that works for you?"),
@@ -34,11 +37,13 @@ _UNCLEAR: dict[Category, tuple[int, str]] = {
 _MAYBE = re.compile(r"shows that the client has not decided|shows that this may not be part of the first version")
 
 
-def _for_point(p: Point) -> Question | None:
+def _for_point(p: Point, domain_known: bool = False) -> Question | None:
     if p.label == Label.missing:
         if p.category not in _MISSING:
             return None
         priority, text, options = _MISSING[p.category]
+        if p.category == Category.hosting and domain_known:
+            text, options = _HOSTING_ONLY
         return Question(
             id=f"q-{p.id}", text=text, options=[*options, NOT_DECIDED] if options else [],
             why="The message does not mention this.", priority=priority,
@@ -67,8 +72,10 @@ def _for_point(p: Point) -> Question | None:
 def questions_for(points: list[Point]) -> list[Question]:
     questions: dict[str, Question] = {}
     asked: set[str] = set()
+    # Hosting can be missing beside a settled hosting point only when that point is about the web address.
+    domain_known = any(p.category == Category.hosting and p.label == Label.confirmed and p.kind != Kind.exclusion for p in points)
     for p in points:
-        q = _for_point(p)
+        q = _for_point(p, domain_known)
         if q is None or q.id in questions:
             continue
         if q.id.startswith("q-conflict-"):

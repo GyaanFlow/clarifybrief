@@ -14,6 +14,7 @@ export interface Draft {
   questions: Question[];
   sent: Question[]; // As the client received them, so that "2. Yes" keeps its meaning after other answers are accepted.
   unused: Span[]; // Client words that no point covers, and that the visitor has not dealt with.
+  rewritten: Record<string, Pick<Question, "text" | "options">>; // The visitor's own wording, so that the Builder Test keeps it.
   dropped: string[]; // Questions the visitor removed, so that the Builder Test does not bring them back.
   showAll: boolean;
   showExtras: boolean;
@@ -29,7 +30,7 @@ export interface Draft {
 export interface Change { category: Category; before: string | null; after: string; quote: string | null; answer_to?: string | null }
 
 export const EMPTY: Draft = {
-  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], dropped: [], showAll: false, showExtras: false, ticked: [],
+  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], rewritten: {}, dropped: [], showAll: false, showExtras: false, ticked: [],
   builder: null, reply: "", proposals: null, replyRejected: 0, changes: [],
 };
 
@@ -91,11 +92,23 @@ export const askAbout = (words: string, { start }: Span): Question => ({
   id: `q-unused-${start}`, text: `You wrote “${words}”. Should this be part of the project?`,
   options: ["Yes", "No", "Not decided yet"], why: "No point in the brief covers these words.", priority: 95, from_builder_test: false,
 });
-const isOurs = (q: Question) => q.id.startsWith("q-unused-");
+/** A question that the visitor wrote. It comes first, because the visitor chose to ask it. */
+export const ownQuestion = (text: string, options: string[]): Question => ({
+  id: `q-own-${Date.now()}`, text, options, why: "Added by you.", priority: 97, from_builder_test: false,
+});
+export const isOurs = (q: Question) => q.id.startsWith("q-unused-") || q.id.startsWith("q-own-");
+
+// The server and the answer link accept no more than this.
+export const MAX_QUESTION = 500;
+export const MAX_CHOICES = 8;
+const MAX_CHOICE = 200;
+/** One answer choice on each line. */
+export const choices = (lines: string) =>
+  [...new Set(lines.split("\n").map((x) => x.trim().slice(0, MAX_CHOICE)).filter(Boolean))].slice(0, MAX_CHOICES);
 
 /** The Builder Test makes a new list. Keep what the visitor added, and leave out what the visitor removed. */
 export function mergeQuestions(fresh: Question[], d: Draft): Question[] {
-  return [...d.questions.filter(isOurs), ...fresh.filter((q) => !d.dropped.includes(q.id))].sort((a, b) => b.priority - a.priority);
+  return [...d.questions.filter(isOurs), ...fresh.filter((q) => !d.dropped.includes(q.id)).map((q) => ({ ...q, ...d.rewritten[q.id] }))].sort((a, b) => b.priority - a.priority);
 }
 
 /** Questions about a point disappear once that point is settled or removed. */
@@ -155,7 +168,9 @@ export function readiness(points: Point[]): { category: Category; clear: boolean
 
 const line = (p: Point) => {
   const by = p.source === "added_by_you" ? " (added by us)" : "";
-  return `- ${p.statement}${by}`;
+  const words = p.quote?.replace(/\s+/g, " ");
+  const proof = !words ? "" : p.answer_to ? ` (you answered “${words}” to “${p.answer_to}”)` : ` (you wrote “${words}”)`;
+  return `- ${p.statement}${by}${proof}`;
 };
 
 export function briefText(points: Point[]): string {

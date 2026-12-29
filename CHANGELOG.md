@@ -23,6 +23,8 @@ Changes that users or developers would notice, newest first. The layout follows 
 - "Why it is Confirmed": select a confirmed point to see which checks it passed.
 - A sample message that tries to trick the AI.
 - Undo after removing a point or a question.
+- Change the wording and the answer choices of a question, or add your own.
+- An automatic accessibility check of every step and menu page in the browser tests.
 - 30 invented test requests and a script that measures the real AI on them, with the results in `docs/AI_QUALITY.md`.
 - "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
 - New README with real screenshots for computers and phones, diagrams and results, and a privacy page.
@@ -45,6 +47,8 @@ Changes that users or developers would notice, newest first. The layout follows 
 - A model that hangs no longer uses up the time of the next one.
 
 ### 🐛 Fixed
+- "You will buy the domain" no longer counts as an answer to where the site is hosted.
+- **Copy brief** now has the client's words beside each confirmed point, like the PDF and the Word file.
 - After you accept or reject a change, the keyboard continues at the next one.
 - When a check fails on a phone, the reason is in view.
 - "People should book classes" is always a deliverable, even when the AI files it under who the visitors are.

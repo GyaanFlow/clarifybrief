@@ -71,7 +71,7 @@ The fonts are most of the extra download. The bar at the top is part of the firs
 
 ## ♿ Accessibility
 
-- An automatic check (axe, WCAG 2.2 A and AA) found no problems on 14 screens and states at 9 sizes, from 320 to 1920 pixels wide. Automatic checks cannot find everything.
+- An automatic check (axe, WCAG 2.2 A and AA) found no problems on 14 screens and states at 9 sizes, from 320 to 1920 pixels wide. `tests/e2e/accessibility.spec.ts` repeats this check for each step and menu page on every pull request, on a computer and a phone size. Automatic checks cannot find everything.
 - The main buttons and steps are at least 44 pixels high.
 - Everything works with a keyboard, and the bars do not hide the focused control.
 - Movement is switched off for people who ask their device for less motion.
