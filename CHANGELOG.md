@@ -27,6 +27,7 @@ Changes that users or developers would notice, newest first. The layout follows 
 - "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
 - New README with real screenshots, diagrams and results, and a privacy page.
 - Filter the points by Confirmed, Unclear or Missing, with a bar that shows how much is settled.
+- Loading screens that show the client's message being read and the shape of the coming answer, and small animations for new reviews, finished work and buttons. All of it is off for people who ask for less motion.
 
 ### 🔧 Changed
 - New look for every screen: ink and highlighter colours, the client's words in their own typeface, and a wavy line under unclear words. See `docs/DESIGN.md`.
@@ -40,6 +41,8 @@ Changes that users or developers would notice, newest first. The layout follows 
 - A model that hangs no longer uses up the time of the next one.
 
 ### 🐛 Fixed
+- After you accept or reject a change, the keyboard continues at the next one.
+- When a check fails on a phone, the reason is in view.
 - "People should book classes" is always a deliverable, even when the AI files it under who the visitors are.
 - "Maybe pay online" gets a yes or no question that a client can tap, not a request to describe it.
 - A doubt word such as "around" no longer appears as a point of its own beside the amount.

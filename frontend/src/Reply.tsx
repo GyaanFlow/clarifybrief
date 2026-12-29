@@ -1,7 +1,8 @@
 import type { ApiError } from "./api";
 import { type Draft, MAX } from "./draft";
 import { CATEGORY_NAME, type Point, type Proposal } from "./types";
-import { Badge, ErrorBox, Quote, Working } from "./ui";
+import { ChangesLoading, Tick, Working } from "./Loading";
+import { Badge, ErrorBox, Quote } from "./ui";
 
 interface Props {
   draft: Draft;
@@ -38,13 +39,13 @@ export function Reply({ draft, example, busy, error, meaningChecked, setReply, s
       </p>
       <button className="btn-main mt-3 w-full sm:w-auto" disabled={busy || over || !reply.trim()} onClick={submit}>Find changes</button>
       </div>
-      <div className="min-w-0 space-y-4">
+      <div id="changes" className="min-w-0 space-y-4">
         {!busy && !error && !proposals && (
           <p className="rounded-2xl border border-dashed border-edge p-5 text-soft">
             Suggested changes appear here. Each one shows the brief before and after, with the words from the reply as proof.
           </p>
         )}
-        {busy && <Working steps={["Reading the reply", "Checking each quote", "Still working"]} />}
+        {busy && <><div className="card p-1.5"><Working steps={["Reading the reply", "Checking each quote", "Still working"]} /></div><ChangesLoading /></>}
         {!busy && error && <ErrorBox error={error} retry={submit} />}
         {!busy && !error && proposals && (
           <>
@@ -55,14 +56,18 @@ export function Reply({ draft, example, busy, error, meaningChecked, setReply, s
               <p className="text-soft">{draft.replyRejected} {draft.replyRejected === 1 ? "suggestion was" : "suggestions were"} rejected: no matching words in the reply.</p>
             )}
             {proposals.length === 0 ? (
-              <div className="card p-4">
-                <p className="font-semibold">No changes are waiting.</p>
-                <button className="btn-plain mt-3" onClick={() => go("Brief")}>Open the brief</button>
+              <div className="card rise flex flex-wrap items-center gap-4 p-5">
+                {draft.changes.length > 0 && <Tick />}
+                <p className="min-w-0 flex-1 basis-44">
+                  <span className="block text-lg font-semibold">No changes are waiting.</span>
+                  {draft.changes.length > 0 && <span className="block text-soft">The brief holds {draft.changes.length} {draft.changes.length === 1 ? "change" : "changes"} from your client's replies.</span>}
+                </p>
+                <button className="btn-main" onClick={() => go("Brief")}>Open the brief</button>
               </div>
             ) : (
               <ul className="space-y-4" aria-label="Suggested changes">
                 {proposals.map((p) => (
-                  <li key={p.id} className="card p-4 sm:p-5">
+                  <li key={p.id} className="card rise p-4 sm:p-5">
                     {p.conflict && (
                       <p className="mb-3 rounded-lg bg-gap-bg p-3 font-semibold text-gap">
                         This is different from what the client said before. Which one is right?

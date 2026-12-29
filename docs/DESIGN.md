@@ -33,9 +33,22 @@ The interface uses Bricolage Grotesque and the client's words use Newsreader. Bo
 | Showing how much of a text is verified helped 81 people tell true from false ([Zhang et al., IJCAI 2026](https://ijcai.org/proceedings/2026/857)) | The counts and the bar above the points |
 | Detailed evidence was valued, but cluttered the screen; the authors suggest an overview first ([PaperTrail, 2026](https://arxiv.org/html/2602.21045v1)) | Filter by label, and "Why it is Confirmed" only when a point is selected |
 | A label that says "check this" did little; an action to check did more, but only half used it when it was optional ([JCMC, 2026](https://academic.oup.com/jcmc/article/31/3/zmag012/8746865)) | The proof is always visible beside each point, and one tap finds it in the message |
-| A blank wait is rated worst, and text with the wait helps; 90 people ([Yin et al., 2025](https://www.mdpi.com/2076-3417/15/12/6717)) | A small page being highlighted, with the current step in words |
+| A blank wait is rated worst, and text with the wait helps; 90 people ([Yin et al., 2025](https://www.mdpi.com/2076-3417/15/12/6717)) | While the AI reads, the client's message stays on the screen and the current step is shown in words |
+| Skeletons (grey shapes in place of content) are not always felt as faster: in a test with 136 people they did worse than a spinner ([Viget, 2017](https://www.viget.com/articles/a-bone-to-pick-with-skeleton-screens)) | We use them only for AI answers that take several seconds, and always with words that say what is happening |
 
 These studies guided our choices. They did not test ClarifyBrief.
+
+## 🎬 Movement
+
+| Moment | What moves |
+| --- | --- |
+| The AI reads the message | A band of highlighter passes over the message, beside grey shapes of the coming points. No words are marked, because nothing is proved yet |
+| A review arrives | The highlights are drawn in reading order and the points follow, once |
+| The Builder Test or a reply is running | Grey shapes of the plans or changes that are coming |
+| Something is finished | A tick draws itself, beside words that say the same |
+| Buttons | A small press |
+
+Movement explains a change and then stops; only loading repeats. It uses CSS alone, with no animation library, following [Chrome's guidance on motion](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/motion). After a failure, the form comes back with the reason in view.
 
 ## ⚡ Speed
 

@@ -345,3 +345,53 @@ for (const [width, height] of [[320, 568], [640, 900], [768, 1024], [844, 390], 
     }
   });
 }
+
+test("while the AI reads, the message stays visible and nothing is marked as proved", async ({ page }) => {
+  let answer = () => {};
+  const wait = new Promise<void>((done) => { answer = done; });
+  await page.route("**/analyze", async (route) => { await wait; await route.continue(); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bakery website" }).click();
+  await page.getByRole("button", { name: "Check this message" }).click();
+  await expect(page.getByRole("heading", { name: "Reading what your client said" })).toBeInViewport();
+  await expect(page.getByRole("status").filter({ hasText: "Reading the message" })).toBeVisible();
+  await expect(page.locator("main")).toContainText("I'll send the photos.");
+  await expect(page.locator("main .quote")).toHaveCount(0);
+  await shot(page, "1b-loading");
+  answer();
+  await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
+  await expect(page.locator(".bone, .fresh")).toHaveCount(0);
+});
+
+test("a failure brings the form back with the reason in view", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Your client's message").fill("BROKEN: we need a modern bakery site");
+  await page.getByRole("button", { name: "Check this message" }).click();
+  await expect(page.getByRole("alert")).toBeInViewport();
+});
+
+test("nothing moves for people who ask for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const moving = () => page.evaluate(() => document.getAnimations().filter((a) => a instanceof CSSAnimation).length);
+  await page.route("**/analyze", async (route) => { await new Promise((r) => setTimeout(r, 400)); await route.continue(); });
+  await page.goto("/");
+  expect(await moving()).toBe(0);
+  await page.getByRole("button", { name: "Bakery website" }).click();
+  await page.getByRole("button", { name: "Check this message" }).click();
+  await expect(page.getByRole("heading", { name: "Reading what your client said" })).toBeVisible();
+  expect(await moving()).toBe(0);
+  await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
+  expect(await moving()).toBe(0);
+});
+
+test("after a decision the keyboard continues at the next change", async ({ page }) => {
+  await analyse(page);
+  await step(page, "Reply");
+  await page.getByLabel("Your client's reply").fill("Budget is $900. Please finish by 5 April instead.");
+  await page.getByRole("button", { name: "Find changes" }).click();
+  await page.getByRole("button", { name: "Accept: Budget: $900" }).click();
+  await expect(page.getByRole("button", { name: "Accept: Deadline: 5 April" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Open the brief" })).toBeFocused();
+  await expect(page.getByText("The brief holds 2 changes from your client's replies.")).toBeVisible();
+});

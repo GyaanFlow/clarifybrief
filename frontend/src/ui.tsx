@@ -45,7 +45,7 @@ export function CopyButton({ text, children, say, copied, plain }: CopyProps) {
   }
   return (
     <>
-      <button className={plain ? "btn-plain" : "btn-main"} onClick={copy}>{state === "copied" ? "✓ Copied" : children}</button>
+      <button className={plain ? "btn-plain" : "btn-main"} onClick={copy}>{state === "copied" ? <span className="pop">✓ Copied</span> : children}</button>
       {state === "blocked" && (
         <textarea className="field mt-2 h-40" readOnly value={text} aria-label="Text to copy" onFocus={(e) => e.target.select()} />
       )}
@@ -59,7 +59,7 @@ export function UndoBar({ what, undo, close }: { what: string; undo: () => void;
   // The button that was pressed is gone, so keyboard users continue here.
   useEffect(() => button.current?.focus({ preventScroll: true }), []);
   return (
-    <div className="on-ink sticky top-16 z-10 my-3 flex items-center gap-1 rounded-lg bg-ink py-1 pr-1 pl-4 text-white shadow-sheet sm:top-18">
+    <div className="on-ink rise sticky top-16 z-10 my-3 flex items-center gap-1 rounded-lg bg-ink py-1 pr-1 pl-4 text-white shadow-sheet sm:top-18">
       <p className="min-w-0 flex-1 truncate">Removed: {what}</p>
       <button ref={button} className="btn-text enabled:hover:bg-ink-2 enabled:hover:decoration-white" onClick={undo}>Undo</button>
       <button className="btn-text no-underline enabled:hover:bg-ink-2" onClick={close} aria-label="Close this message">✕</button>
@@ -69,8 +69,11 @@ export function UndoBar({ what, undo, close }: { what: string; undo: () => void;
 
 export function ErrorBox({ error, retry, openExample }: { error: ApiError; retry: () => void; openExample?: () => void }) {
   return (
-    <div role="alert" className="rounded-xl bg-gap-bg p-4">
-      <p className="font-semibold text-gap">{error.message}</p>
+    <div role="alert" className="rise rounded-xl bg-gap-bg p-4">
+      <p className="flex items-start gap-2.5 font-semibold text-gap">
+        <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-gap text-sm text-white">!</span>
+        {error.message}
+      </p>
       {error.vagueWords.length > 0 && (
         <p className="mt-2">
           Our own word check still works. It found words that need a question:{" "}
@@ -84,27 +87,6 @@ export function ErrorBox({ error, retry, openExample }: { error: ApiError; retry
       </div>
       {error.requestId && <p className="mt-2 text-sm text-soft">Reference: {error.requestId}</p>}
     </div>
-  );
-}
-
-export function Working({ steps }: { steps: string[] }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setN((x) => Math.min(x + 1, steps.length - 1)), 3500);
-    return () => clearInterval(t);
-  }, [steps.length]);
-  return (
-    <p role="status" className="flex items-center gap-4 rounded-xl bg-paper p-4 font-semibold">
-      {/* A small page whose lines are being highlighted. */}
-      <span aria-hidden="true" className="flex w-11 shrink-0 flex-col gap-1 rounded bg-card p-1.5 shadow-sheet">
-        {["100%", "70%", "88%"].map((width, i) => (
-          <span key={width} className="block h-1.5 bg-line" style={{ width }}>
-            <span className="sweep block h-full bg-marker" style={{ animationDelay: `${i * 0.35}s` }} />
-          </span>
-        ))}
-      </span>
-      {steps[n]}
-    </p>
   );
 }
 

@@ -76,7 +76,7 @@ function Ready({ points }: { points: Point[] }) {
   return (
     <section className="card p-4 sm:p-5" aria-labelledby="ready-title">
       <h2 id="ready-title" className="text-xl font-bold">Ready to start?</h2>
-      <div aria-hidden="true" className="meter mt-3 flex gap-1">
+      <div aria-hidden="true" className="meter grow mt-3 flex gap-1">
         {list.map((x, i) => <span key={x.category} className={`h-2 flex-1 rounded-full ${i < clear ? "bg-ok" : "bg-line"}`} />)}
       </div>
       <p className="mt-3">

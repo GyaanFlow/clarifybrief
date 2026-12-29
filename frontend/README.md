@@ -6,6 +6,7 @@ The website, built with React, TypeScript, Vite and Tailwind CSS.
 | --- | --- |
 | `App.tsx` | Holds the draft and moves between the five steps |
 | `Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
+| `Loading.tsx` | Loading screens, and the small pictures for empty and finished states |
 | `Answer.tsx`, `link.ts` | The page that the client opens, and its link |
 | `download.tsx` | The printed brief and the Word file |
 | `example.ts`, `example.json` | The saved example. Never edit the JSON by hand |

@@ -25,7 +25,7 @@ interface Props {
   submit: () => void;
   example: boolean;
   openExample: () => void;
-  children: ReactNode; // Progress, or what went wrong.
+  children: ReactNode; // What went wrong.
 }
 
 export function Paste({ text, busy, setText, submit, example, openExample, children }: Props) {
@@ -96,8 +96,8 @@ function Specimen() {
         <mark className="stroke rounded-sm bg-marker px-1 whitespace-nowrap text-ink [animation-delay:.8s]">by 20 March</mark>.
       </p>
       <ul className="mt-5 space-y-3">
-        {rows.map(([label, what, meaning]) => (
-          <li key={label} className="grid grid-cols-[7.25rem_1fr] items-start gap-3">
+        {rows.map(([label, what, meaning], i) => (
+          <li key={label} style={{ animationDelay: `${1.2 + i * 0.15}s` }} className="rise grid grid-cols-[7.25rem_1fr] items-start gap-3">
             <span><Badge point={{ label, source: "request" }} /></span>
             <span><span className="block font-semibold">{what}</span><span className="block text-sm text-mist">{meaning}</span></span>
           </li>

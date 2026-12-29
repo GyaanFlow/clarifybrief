@@ -54,7 +54,7 @@ export function Answer() {
                       </div>
                     )}
                     {given[i].choice === "" && (
-                      <textarea className="field mt-3 h-24 resize-y" maxLength={MAX_ANSWER} value={given[i].text} aria-label={`Your answer to question ${i + 1}`}
+                      <textarea className="rise field mt-3 h-24 resize-y" maxLength={MAX_ANSWER} value={given[i].text} aria-label={`Your answer to question ${i + 1}`}
                         placeholder="Type your answer" onChange={(e) => set(i, { text: e.target.value })} />
                     )}
                     {q.options.length > 0 && given[i].choice !== null && (
@@ -65,7 +65,7 @@ export function Answer() {
               ))}
             </ol>
             <div className="card mt-6 p-4 sm:p-6">
-              <div aria-hidden="true" className="meter mb-3 flex gap-1">{asked.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < count ? "bg-ink" : "bg-line"}`} />)}</div>
+              <div aria-hidden="true" className="meter mb-3 flex gap-1">{asked.map((_, i) => <span key={i} className={`h-2 flex-1 rounded-full transition-colors duration-300 ${i < count ? "bg-ink" : "bg-line"}`} />)}</div>
               <p className="font-semibold">{count} of {asked.length} answered</p>
               {count > 0 ? (
                 <>

@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import type { Draft } from "./draft";
 import { CATEGORY_NAME, type Point, type Span } from "./types";
 import { AiWork, Badge } from "./ui";
@@ -74,7 +74,7 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
                 part.ids.length ? (
                   // Not a <button>, because its text cannot continue on the next line.
                   <span
-                    key={i} role="button" tabIndex={0} onClick={() => show(part.ids[0])}
+                    key={i} style={{ "--i": i } as CSSProperties} role="button" tabIndex={0} onClick={() => show(part.ids[0])}
                     onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(part.ids[0]); } }}
                     aria-pressed={part.ids.includes(selected ?? "")}
                     className={`quote cursor-pointer ${part.unclear ? "quote-unclear" : ""} ${part.ids.includes(selected ?? "") ? "quote-on" : ""}`}
@@ -99,7 +99,7 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
               </button>
             ))}
           </div>
-          <div aria-hidden="true" className="meter mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full">
+          <div aria-hidden="true" className="meter grow mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full">
             {LABELS.map(([label, , colour]) => <span key={label} className={colour} style={{ flexGrow: count(label) }} />)}
           </div>
           {filter && (
@@ -109,8 +109,8 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
             </p>
           )}
           <ul className="card mt-4 divide-y divide-line">
-            {visible.map((p) => (
-              <li key={p.id} id={`point-${p.id}`}>
+            {visible.map((p, i) => (
+              <li key={p.id} id={`point-${p.id}`} className="point" style={{ "--i": Math.min(i, 10) } as CSSProperties}>
                 <button
                   onClick={() => select(selected === p.id ? null : p.id)} aria-pressed={selected === p.id}
                   className={`w-full rounded-xl px-4 py-3.5 text-left transition-colors sm:px-5 ${selected === p.id ? "ring-2 ring-ink" : "hover:bg-paper/60"}`}
@@ -162,7 +162,7 @@ function WhyConfirmed({ point, meaningChecked }: { point: Point; meaningChecked:
     ...(meaningChecked ? ["A second AI check read the whole message and agreed"] : []),
   ];
   return (
-    <span className="mt-2 block border-t border-line pt-2 text-sm">
+    <span className="rise mt-2 block border-t border-line pt-2 text-sm">
       <span className="block font-semibold">Why it is Confirmed</span>
       {passed.map((x) => <span key={x} className="block"><span aria-hidden="true" className="text-ok">✓ </span>{x}</span>)}
     </span>

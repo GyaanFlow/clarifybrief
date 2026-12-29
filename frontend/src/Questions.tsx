@@ -3,7 +3,8 @@ import type { ApiError } from "./api";
 import { type Draft, questionsText, splitQuestions } from "./draft";
 import { MAX_QUESTIONS, makeLink } from "./link";
 import type { BuilderTest, Question } from "./types";
-import { AiWork, CopyButton, ErrorBox, Working } from "./ui";
+import { PlansLoading, PlansPicture, Tick, Working } from "./Loading";
+import { AiWork, CopyButton, ErrorBox } from "./ui";
 
 interface Props {
   draft: Draft;
@@ -37,7 +38,7 @@ export function Questions({ draft, busy, error, run, show, remove, undoBar, setS
       <p className="mt-3 text-soft">Most important first. Remove any that you do not want to send.</p>
       <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:gap-10">
         <div className="min-w-0">
-          {questions.length === 0 && <p className="card p-4">There are no open questions.</p>}
+          {questions.length === 0 && <div className="card flex items-center gap-4 p-5"><Tick /><p className="text-lg font-semibold">There are no open questions.</p></div>}
           {undoBar}
           <ol className="card divide-y divide-line empty:hidden">
             {shown.map((q, i) => (
@@ -93,10 +94,10 @@ export function Questions({ draft, busy, error, run, show, remove, undoBar, setS
               and the fullest version. Our code compares them and turns the differences into questions.
             </p>
             <div className="mt-4 space-y-4">
-              {busy ? <Working steps={["Planning three versions of this project", "Comparing the plans", "Still working"]} />
+              {busy ? <><Working steps={["Planning three versions of this project", "Comparing the plans", "Still working"]} /><PlansLoading /></>
                 : error ? <ErrorBox error={error} retry={run} />
-                : builder ? <Plans builder={builder} />
-                : null}
+                : builder ? <div className="rise space-y-4"><Plans builder={builder} /></div>
+                : <PlansPicture />}
               {!busy && !error && <button className={builder ? "btn-plain" : "btn-main"} onClick={run}>{builder ? "Run it again" : "Run the Builder Test"}</button>}
             </div>
           </div>

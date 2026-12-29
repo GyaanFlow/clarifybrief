@@ -65,11 +65,39 @@
 @page { margin: 18mm; }
 @media print { body { background: white; } }
 
+/* The shape of text that is still on its way. */
+.bone { position: relative; overflow: hidden; background: color-mix(in srgb, var(--color-line) 75%, var(--color-paper)); }
+.scan { display: none; }
+
+/* Movement explains a change and then stops. Only loading repeats. Everything here is off for people who ask for less motion. */
 @media (prefers-reduced-motion: no-preference) {
-  .enter { animation: enter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root { --out: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .enter { animation: enter 0.28s var(--out); }
+  .rise { animation: enter 0.24s var(--out) backwards; }
+  .pop { animation: pop 0.24s var(--out) backwards; }
   @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
-  .stroke { background-repeat: no-repeat; background-color: transparent; background-image: linear-gradient(var(--color-marker), var(--color-marker)); animation: stroke 0.6s ease-out backwards; }
+  @keyframes pop { from { opacity: 0; transform: scale(0.8); } }
+
+  .btn-main, .btn-plain, .btn-text { transition: color 0.15s, background-color 0.15s, transform 0.12s var(--out); }
+  .btn-main:active:enabled, .btn-plain:active:enabled, .btn-text:active:enabled { transform: scale(0.97); }
+
+  /* A new review: the highlighter goes through the message, and the points follow. */
+  .stroke, .fresh .words .quote:not(.quote-on) { background-repeat: no-repeat; background-color: transparent; background-image: linear-gradient(var(--mark, var(--color-marker)), var(--mark, var(--color-marker))); animation: stroke 0.5s ease-out backwards; }
+  .fresh .words .quote { --mark: color-mix(in srgb, var(--color-marker) 62%, transparent); animation-duration: 0.35s; animation-delay: calc(0.15s + var(--i) * 0.06s); }
+  .fresh .point { animation: enter 0.3s var(--out) backwards; animation-delay: calc(0.1s + var(--i) * 0.05s); }
+  .grow { transform-origin: left; animation: grow 0.6s var(--out) backwards; }
   @keyframes stroke { from { background-size: 0 100%; } to { background-size: 100% 100%; } }
+  @keyframes grow { from { transform: scaleX(0); } }
+
+  .stack { animation: enter 0.3s var(--out) backwards; animation-delay: calc(var(--i) * 0.05s); }
+  .draw { stroke-dasharray: 1; animation: draw 0.35s 0.15s ease-out backwards; }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+
+  /* Loading. A slow light passes over the grey lines, and a band of highlighter reads the message. */
+  .bone::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent); transform: translateX(-100%); animation: shine 2s ease-in-out infinite; }
+  @keyframes shine { 60%, 100% { transform: translateX(100%); } }
+  .scan { display: block; position: absolute; inset: 0; background: linear-gradient(transparent 82%, color-mix(in srgb, var(--color-marker) 55%, transparent)); mix-blend-mode: multiply; animation: scan 3.2s ease-in-out infinite alternate; }
+  @keyframes scan { from { transform: translateY(-88%); } to { transform: translateY(0); } }
   .sweep { animation: sweep 2.4s ease-in-out infinite; transform-origin: left; }
   @keyframes sweep { 0% { transform: scaleX(0); } 45%, 70% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
 }

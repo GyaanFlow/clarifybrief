@@ -4,12 +4,13 @@ import { Brief } from "./Brief";
 import { PrintedBrief } from "./download";
 import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, save, splitQuestions, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
+import { ReviewLoading } from "./Loading";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
 import { Review } from "./Review";
 import type { Point, Proposal, Question, Span } from "./types";
-import { Brand, ErrorBox, UndoBar, Working } from "./ui";
+import { Brand, ErrorBox, UndoBar } from "./ui";
 
 type Job = "analyze" | "builder" | "reply";
 interface Removed { what: string; focus: string; before: Draft; after: Draft }
@@ -27,6 +28,8 @@ export function App() {
   const [meaningChecked, setMeaningChecked] = useState(true);
   // While the saved example is open, this holds the visitor's own draft, and nothing is saved or sent.
   const [own, setOwn] = useState<Draft | null>(null);
+  // True just after a review arrives, so that its highlights are drawn once and not on every visit.
+  const [fresh, setFresh] = useState(false);
   const main = useRef<HTMLElement>(null);
   // Answers that arrive after "Start again" must not bring the old draft back.
   const round = useRef(0);
@@ -41,10 +44,21 @@ export function App() {
     return () => clearTimeout(slow);
   }, []);
 
-  function go(step: Step) {
-    update({ step });
+  useEffect(() => {
+    if (!fresh) return;
+    const done = setTimeout(() => setFresh(false), 2500);
+    return () => clearTimeout(done);
+  }, [fresh]);
+
+  function toTop() {
     window.scrollTo(0, 0);
-    main.current?.focus();
+    main.current?.focus({ preventScroll: true });
+  }
+
+  function go(step: Step) {
+    setFresh(false);
+    update({ step });
+    toTop();
   }
 
   async function run<T>(job: Job, work: () => Promise<T>, done: (result: T) => void) {
@@ -72,9 +86,9 @@ export function App() {
     setMeaningChecked(true);
     setOwn(draft);
     setDraft(exampleDraft());
+    setFresh(true);
     say("Saved example opened");
-    window.scrollTo(0, 0);
-    main.current?.focus();
+    toTop();
   }
 
   function closeExample() {
@@ -87,19 +101,20 @@ export function App() {
     setDraft({ ...own, step: own.analysis ? own.step : "Paste" });
     setOwn(null);
     say("Saved example closed");
-    window.scrollTo(0, 0);
-    main.current?.focus();
+    toTop();
   }
 
-  const analyze = () =>
-    run("analyze", () => own ? Promise.resolve(EXAMPLE.analysis) : api.analyze(draft.text), (analysis) => {
+  const analyze = () => {
+    if (!own) toTop(); // The loading screen takes the place of the form.
+    return run("analyze", () => own ? Promise.resolve(EXAMPLE.analysis) : api.analyze(draft.text), (analysis) => {
       setErrors({});
       setSelected(null);
       const found = analysis.points.length > 0;
       setDraft({ ...(own ? exampleDraft() : EMPTY), text: draft.text, message: draft.text, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
       say(found ? "Review ready" : (analysis.notice ?? ""));
-      if (found) { window.scrollTo(0, 0); main.current?.focus(); }
+      if (found) { setFresh(true); toTop(); }
     });
+  };
 
   const builder = () =>
     run("builder", () => own ? Promise.resolve(EXAMPLE.builder) : api.builderTest(draft.message, draft.points), (result) => {
@@ -166,6 +181,8 @@ export function App() {
         changes: yes ? [...d.changes, changeOf(d.points, p)] : d.changes };
     });
     say(yes ? "Accepted" : "Rejected");
+    // The button that was pressed is gone, so keyboard users continue at the next change.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("#changes button")?.focus({ preventScroll: true }));
   }
 
   function clear() {
@@ -181,6 +198,11 @@ export function App() {
   const ready = draft.points.length > 0;
   const step = ready ? draft.step : "Paste";
   const notice = draft.analysis?.notice;
+  const reading = busy === "analyze" && !own; // The saved example answers at once, so it needs no loading screen.
+  useEffect(() => {
+    // After a failure the form comes back, with the reason in view. On a phone it would be below the screen.
+    if (!reading) document.querySelector("[aria-labelledby=paste-title] [role=alert]")?.scrollIntoView({ block: "center" });
+  }, [reading]);
 
   return (
     <>
@@ -218,15 +240,15 @@ export function App() {
           </div>
         )}
         {waking && !own && <p role="status" className="bg-card"><span className="wrap block py-2.5">Starting the server. This can take about one minute.</span></p>}
-        {step === "Paste" && (
+        {reading && <ReviewLoading text={draft.text} />}
+        {step === "Paste" && !reading && (
           <Paste text={draft.text} busy={busy === "analyze"} setText={(text) => update({ text })} submit={analyze}
             example={!!own} openExample={openExample}>
-            {busy === "analyze" && <Working steps={["Reading the message", "Checking every quote against the message", "Checking what is missing", "Still working"]} />}
             {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={analyze} openExample={openExample} />}
             {!busy && !errors.analyze && !ready && notice && draft.text === draft.message && <p role="alert" className="rounded-lg bg-ask-bg p-4 font-semibold text-ask">{notice}</p>}
           </Paste>
         )}
-        {step !== "Paste" && <div key={step} className="wrap enter flex-1 py-6 sm:py-10">
+        {step !== "Paste" && <div key={step} className={`wrap enter flex-1 py-6 sm:py-10 ${fresh ? "fresh" : ""}`}>
         {notice && <p className="mb-6 rounded-lg bg-ask-bg p-3 font-semibold text-ask">{notice}</p>}
         {step === "Review" && <Review draft={draft} selected={selected} select={setSelected} go={go} placeWords={placeWords} undoBar={undoBar} />}
         {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
