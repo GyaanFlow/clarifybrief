@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     ai_calls_per_day: int = 600
     # Header holding the visitor's address, set by the hosting provider's proxy.
     client_ip_header: str = ""
+    # The commit that is running. Render and Railway set these by themselves.
+    commit: str = Field("", validation_alias=AliasChoices("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA"))
 
     frontend_dist: Path = ROOT / "frontend" / "dist"
 
