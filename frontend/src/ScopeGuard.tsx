@@ -1,4 +1,5 @@
 // Scope Guard: is a later request already agreed, or is it extra work?
+import type { ReactNode } from "react";
 import type { ApiError } from "./api";
 import { type Draft, MAX, changeRequestText } from "./draft";
 import { ChangesLoading, Working } from "./Loading";
@@ -11,6 +12,8 @@ interface Props {
   busy: boolean;
   error: ApiError | null;
   submit: () => void;
+  stop: () => void;
+  undoBar: ReactNode;
   decide: (item: ScopeItem, yes: boolean) => void;
   set: (change: Partial<Pick<Draft, "later" | "cost" | "extraTime">>) => void;
   say: (s: string) => void;
@@ -26,7 +29,7 @@ const VERDICTS: Record<Verdict, { symbol: string; name: string; look: string; wh
   agreed: { symbol: "✓", name: "In the brief", look: "bg-ok-bg text-ok", why: "The brief already includes this." },
 };
 
-export function ScopeGuard({ draft, example, busy, error, submit, decide, set, say, go }: Props) {
+export function ScopeGuard({ draft, example, busy, error, submit, stop, undoBar, decide, set, say, go }: Props) {
   const { later, scope, decided } = draft;
   const over = later.length > MAX;
   const items = scope?.items ?? [];
@@ -55,7 +58,8 @@ export function ScopeGuard({ draft, example, busy, error, submit, decide, set, s
               Each request appears here as already in the brief, different or new, with your client's words and the line of the brief. When there is doubt, it counts as possible extra work.
             </p>
           )}
-          {busy && <><div className="card p-1.5"><Working steps={["Reading the message", "Comparing it with the brief", "Still working"]} /></div><ChangesLoading /></>}
+          {busy && <><div className="card p-1.5"><Working steps={["Reading the message", "Comparing it with the brief", "Still working"]} stop={stop} /></div><ChangesLoading /></>}
+          {!busy && undoBar}
           {!busy && error && <ErrorBox error={error} retry={submit} />}
           {!busy && !error && scope && (
             <>
@@ -122,7 +126,7 @@ function Item({ item, state, decide }: { item: ScopeItem; state?: "added" | "lef
       )}
       {verdict !== "agreed" && (state ? <p className="mt-3 font-semibold">{state === "added" ? "✓ Added to the brief" : "Left out of the brief"}</p> : (
         <div className="mt-3 flex flex-wrap gap-3">
-          <button className="btn-main" onClick={() => decide(item, true)} aria-label={`Client agreed: add to brief: ${after.statement}`}>Client agreed: add to brief</button>
+          <button id={`accept-${item.id}`} className="btn-main" onClick={() => decide(item, true)} aria-label={`Client agreed: add to brief: ${after.statement}`}>Client agreed: add to brief</button>
           <button className="btn-plain" onClick={() => decide(item, false)} aria-label={`Leave out: ${after.statement}`}>Leave out</button>
         </div>
       ))}

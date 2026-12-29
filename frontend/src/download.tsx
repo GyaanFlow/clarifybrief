@@ -46,6 +46,9 @@ export function PrintedBrief({ draft }: { draft: Draft }) {
   );
 }
 
+/** The visitor's own name for the draft tells several clients' files apart. */
+const fileName = (name: string) => `${name.trim().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "project"}-brief.docx`;
+
 export async function downloadWord(draft: Draft) {
   const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import("docx"); // Loaded only when it is needed.
   const parts = outline(draft).flatMap((part) => [
@@ -73,7 +76,7 @@ export async function downloadWord(draft: Draft) {
     ] }],
   });
   const url = URL.createObjectURL(await Packer.toBlob(file));
-  const a = Object.assign(document.createElement("a"), { href: url, download: "project-brief.docx" });
+  const a = Object.assign(document.createElement("a"), { href: url, download: fileName(draft.name) });
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

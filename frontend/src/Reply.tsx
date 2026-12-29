@@ -1,5 +1,6 @@
+import type { ReactNode } from "react";
 import type { ApiError } from "./api";
-import { type Draft, MAX } from "./draft";
+import { type Draft, MAX, type SentList, isSent } from "./draft";
 import { CATEGORY_NAME, type Point, type Proposal } from "./types";
 import { ChangesLoading, Tick, Working } from "./Loading";
 import { Badge, ErrorBox, Quote } from "./ui";
@@ -12,11 +13,14 @@ interface Props {
   meaningChecked: boolean;
   setReply: (t: string) => void;
   submit: () => void;
+  stop: () => void;
+  answered: (list: SentList) => void;
+  undoBar: ReactNode;
   decide: (p: Proposal, yes: boolean) => void;
   go: (s: Draft["step"]) => void;
 }
 
-export function Reply({ draft, example, busy, error, meaningChecked, setReply, submit, decide, go }: Props) {
+export function Reply({ draft, example, busy, error, meaningChecked, setReply, submit, stop, answered, undoBar, decide, go }: Props) {
   const { reply, proposals } = draft;
   const over = reply.length > MAX;
   return (
@@ -25,6 +29,15 @@ export function Reply({ draft, example, busy, error, meaningChecked, setReply, s
       <p className="mt-3 text-soft">Paste what your client answered. Nothing changes until you accept it.</p>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[5fr_6fr] lg:gap-10">
       <div className="card min-w-0 p-4 sm:p-6 lg:sticky lg:top-20">
+      {draft.sentLists.length > 1 && (
+        <label className="mb-4 grid gap-1 font-semibold">Which questions did your client answer?
+          <select className="field py-2 font-normal" value={draft.sentLists.findIndex((l) => isSent(draft, l))} disabled={busy}
+            onChange={(e) => answered(draft.sentLists[+e.target.value])}>
+            {draft.sentLists.map((l, i) => <option key={i} value={i}>{listName(l, i === draft.sentLists.length - 1)}</option>)}
+          </select>
+          <span className="text-sm font-normal text-soft">You copied more than one list. The numbers in the reply belong to the list you choose.</span>
+        </label>
+      )}
       {draft.sent.length > 0 && (
         <details className="mb-4 rounded-lg bg-paper px-4 py-2.5">
           <summary className="min-h-6 cursor-pointer font-semibold">Questions you sent ({draft.sent.length})</summary>
@@ -45,7 +58,8 @@ export function Reply({ draft, example, busy, error, meaningChecked, setReply, s
             Suggested changes appear here. Each one shows the brief before and after, with the words from the reply as proof.
           </p>
         )}
-        {busy && <><div className="card p-1.5"><Working steps={["Reading the reply", "Checking each quote", "Still working"]} /></div><ChangesLoading /></>}
+        {busy && <><div className="card p-1.5"><Working steps={["Reading the reply", "Checking each quote", "Still working"]} stop={stop} /></div><ChangesLoading /></>}
+        {!busy && undoBar}
         {!busy && error && <ErrorBox error={error} retry={submit} />}
         {!busy && !error && proposals && (
           <>
@@ -78,7 +92,7 @@ export function Reply({ draft, example, busy, error, meaningChecked, setReply, s
                       <Side title="After" point={p.after} />
                     </div>
                     <div className="mt-4 grid grid-cols-2 gap-3 sm:flex">
-                      <button className="btn-main" onClick={() => decide(p, true)} aria-label={`Accept: ${p.after.statement}`}>Accept</button>
+                      <button id={`accept-${p.id}`} className="btn-main" onClick={() => decide(p, true)} aria-label={`Accept: ${p.after.statement}`}>Accept</button>
                       <button className="btn-plain" onClick={() => decide(p, false)} aria-label={`Reject: ${p.after.statement}`}>Reject</button>
                     </div>
                   </li>
@@ -92,6 +106,9 @@ export function Reply({ draft, example, busy, error, meaningChecked, setReply, s
     </section>
   );
 }
+
+const listName = ({ at, questions }: SentList, last: boolean) =>
+  `${last ? "The latest" : "An earlier list"}: ${questions.length} ${questions.length === 1 ? "question" : "questions"}${at && `, copied ${new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`}`;
 
 function Side({ title, point }: { title: string; point: Point | null }) {
   return (

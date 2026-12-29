@@ -54,13 +54,13 @@ export function CopyButton({ text, children, say, copied, plain }: CopyProps) {
 }
 
 /** Stays until the next change or until it is closed. Timed pop-ups vanish before some people can reach them. */
-export function UndoBar({ what, undo, close }: { what: string; undo: () => void; close: () => void }) {
+export function UndoBar({ what, verb = "Removed", quiet, undo, close }: { what: string; verb?: string; quiet?: boolean; undo: () => void; close: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   // The button that was pressed is gone, so keyboard users continue here.
-  useEffect(() => button.current?.focus({ preventScroll: true }), []);
+  useEffect(() => { if (!quiet) button.current?.focus({ preventScroll: true }); }, [quiet]);
   return (
     <div className="on-ink rise sticky top-16 z-10 my-3 flex items-center gap-1 rounded-lg bg-ink py-1 pr-1 pl-4 text-white shadow-sheet sm:top-18">
-      <p className="min-w-0 flex-1 truncate">Removed: {what}</p>
+      <p className="min-w-0 flex-1 truncate">{verb}: {what}</p>
       <button ref={button} className="btn-text enabled:hover:bg-ink-2 enabled:hover:decoration-white" onClick={undo}>Undo</button>
       <button className="btn-text no-underline enabled:hover:bg-ink-2" onClick={close} aria-label="Close this message">✕</button>
     </div>

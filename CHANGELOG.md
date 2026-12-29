@@ -5,6 +5,14 @@ Changes that users or developers would notice, newest first. The layout follows 
 ## Unreleased
 
 ### ✨ Added
+- Checking a message again keeps your changed brief as a separate draft.
+- The client's answers survive a reload of the answer page, and can be deleted there.
+- Choose which copied list of questions a reply answers, so that "3. Yes" goes to the right one.
+- Cancel for every AI check, and a limit of two minutes for a stalled connection.
+- Undo after accepting or rejecting a change. Changes from a second reply join the ones that still wait.
+- The Back button goes to the last step. Half-typed lines and questions are kept when you open another step.
+- Two tabs no longer overwrite each other's draft, and a note appears when the browser cannot save.
+- A pasted message that a sample replaced can be brought back. The Word file carries the name of the draft.
 - Paste, review, edit, questions and reply screens for computers and phones.
 - Evidence rules that decide Confirmed, Unclear and Missing.
 - Model ladder that asks the smallest Claude model first.

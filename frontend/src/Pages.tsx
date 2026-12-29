@@ -19,7 +19,7 @@ function read(): Page | null {
 }
 
 /** The open page, and a way back to the draft. The browser's own Back button works too. */
-export function usePage(): [Page | null, () => void] {
+export function usePage(): [Page | null, (state: unknown) => void] {
   const [page, setPage] = useState(read);
   useEffect(() => {
     const change = () => setPage(read());
@@ -27,9 +27,9 @@ export function usePage(): [Page | null, () => void] {
     addEventListener("hashchange", change);
     return () => { removeEventListener("popstate", change); removeEventListener("hashchange", change); };
   }, []);
-  const leave = useCallback(() => {
+  const leave = useCallback((state: unknown) => {
     if (!location.hash.startsWith("#/")) return;
-    history.pushState(null, "", location.pathname + location.search);
+    history.pushState(state, "", location.pathname + location.search);
     setPage(null);
   }, []);
   return [page, leave];
@@ -125,7 +125,7 @@ const FAQ = [
   ["What is Scope Guard?", "It compares a later message with the brief. Each request is already in the brief, different from it, or new. If the AI is not sure, it says so, and you can copy a change request with your own price."],
   ["Can I paste a whole chat?", "Yes: a WhatsApp chat, a chat with names or an email thread. You choose which person is you, and only the client's words count as proof."],
   ["Can I work on several clients at once?", "Yes. Under “Your drafts”, save the open draft and start a new one. Open the first one again when that client answers. Drafts are saved only in this browser, so they do not follow you to another device."],
-  ["What does my client see?", "Only the questions, on a page that needs no account. Their answers stay on that page until they copy or share them."],
+  ["What does my client see?", "Only the questions, on a page that needs no account. Their answers stay in their own browser until they copy or share them, so a reload loses nothing."],
   ["Which languages work?", "English, Hindi and Hinglish. The brief and the questions are written in English, and the client's own words stay as they are. For other languages you see a warning."],
   ["Why was I asked to wait a few minutes?", "The number of requests is limited, so that the app stays available for everyone. Your text is kept while you wait."],
 ];
@@ -244,6 +244,7 @@ const DATA = [
   ["The message and the reply", "They go to our server, then to Claude with email addresses and phone numbers hidden.", "Our server does not store or log them. Anthropic says it normally deletes them within 30 days and does not train on them by default."],
   ["Your drafts", "They stay in your browser, one for each client.", "Until you delete them under “Your drafts” or clear your browser's data."],
   ["Questions in an answer link", "They are inside the link itself, in a part that browsers do not send to a server.", "As long as someone has the link."],
+  ["Your client's answers", "They stay in your client's own browser, until your client copies or shares them.", "Until your client deletes them on that page, or opens an answer link 30 days later."],
   ["Technical records", "Our server and its host keep a random request number, the route, the status and the time taken. For AI calls, also the model and the number of tokens.", "Set by the host, which may also keep its own access logs."],
   ["Your network address", "It is in our server's memory, to limit the number of requests.", "Until the server restarts at the latest."],
 ];

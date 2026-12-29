@@ -6,14 +6,14 @@ const after = (i: number) => ({ "--i": i }) as CSSProperties;
 /** One grey line in the place of text. */
 const Bone = ({ className }: { className: string }) => <span className={`bone block rounded ${className}`} />;
 
-export function Working({ steps }: { steps: string[] }) {
+export function Working({ steps, stop }: { steps: string[]; stop: () => void }) {
   const [n, setN] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setN((x) => Math.min(x + 1, steps.length - 1)), 3500);
     return () => clearInterval(t);
   }, [steps.length]);
   return (
-    <p role="status" className="flex items-center gap-4 rounded-xl bg-paper p-4 font-semibold">
+    <div className="flex items-center gap-4 rounded-xl bg-paper p-4 font-semibold">
       {/* A small page whose lines are being highlighted. */}
       <span aria-hidden="true" className="flex w-11 shrink-0 flex-col gap-1 rounded bg-card p-1.5 shadow-sheet">
         {["100%", "70%", "88%"].map((width, i) => (
@@ -22,18 +22,19 @@ export function Working({ steps }: { steps: string[] }) {
           </span>
         ))}
       </span>
-      <span key={n} className="rise">{steps[n]}</span>
-    </p>
+      <p role="status" className="min-w-0 flex-1"><span key={n} className="rise inline-block">{steps[n]}</span></p>
+      <button type="button" className="btn-text shrink-0 text-sm" onClick={stop}>Cancel</button>
+    </div>
   );
 }
 
 /** The Review screen before its points arrive. No highlight is drawn on the message, because nothing is proved yet. */
-export function ReviewLoading({ text }: { text: string }) {
+export function ReviewLoading({ text, stop }: { text: string; stop: () => void }) {
   return (
     <section aria-labelledby="loading-title" className="wrap enter flex-1 py-6 sm:py-10">
       <h1 id="loading-title" className="title">Reading what your client said</h1>
-      <div className="mt-5 max-w-xl [&>p]:bg-card [&>p]:shadow-sheet">
-        <Working steps={["Reading the message", "Checking every quote against the message", "Checking what is missing", "Still working"]} />
+      <div className="mt-5 max-w-xl [&>div]:bg-card [&>div]:shadow-sheet">
+        <Working steps={["Reading the message", "Checking every quote against the message", "Checking what is missing", "Still working"]} stop={stop} />
       </div>
       <div className="mt-6 grid gap-x-8 gap-y-8 md:grid-cols-[5fr_6fr] lg:gap-x-12">
         <div className="min-w-0">

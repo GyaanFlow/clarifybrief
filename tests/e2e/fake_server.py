@@ -80,5 +80,5 @@ class Scripted(FakeAnthropic):
 
 if __name__ == "__main__":
     settings = Settings(_env_file=None, anthropic_api_key="test", claude_models="claude-haiku-5-5",
-                        requests_per_10_minutes=1000)  # fmt: skip
+                        requests_per_10_minutes=1000, ai_calls_per_day=10_000)  # fmt: skip
     uvicorn.run(create_app(settings, Claude(settings, client=Scripted())), port=8123, log_level="warning")
