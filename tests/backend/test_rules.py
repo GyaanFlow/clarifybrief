@@ -132,6 +132,12 @@ def test_missing_list_always_runs_and_exclusions_do_not_cover_it():
     assert Category.pages in {p.category for p in missing_points([blog])}
 
 
+def test_a_logo_has_no_pages_or_hosting():
+    asked = {p.category for p in missing_points([], "I need a logo for my cafe")}
+    assert Category.budget in asked and not asked & {Category.pages, Category.features, Category.hosting}
+    assert Category.pages in {p.category for p in missing_points([], "A website with my logo")}
+
+
 def test_contacts_are_hidden_without_moving_text():
     text = "Mail me at a.b@shop.co.in or call +91 98765 43210 by 20 March 2027, budget 50,000"
     masked = mask_contacts(text)

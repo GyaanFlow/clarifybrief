@@ -94,6 +94,7 @@ _INFO_QUESTION = re.compile(
     r"|(?:can|could|would|will) you also|can we also|is it possible)\b",
     re.I,
 )
+NOT_IN_WORDS = "A number, date or currency in this point is not in the client's words."
 _LOOSE_COMPARISON = re.compile(r"\b(?:same as|similar to|something like|just like)\b", re.I)
 
 
@@ -102,7 +103,7 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> st
     before = [words_before(text, s) for s in spans]
 
     if not _numbers_match(point.statement, quote):
-        return "A number, date or currency in this point is not in the client's words."
+        return NOT_IN_WORDS
 
     hedge = HEDGES.search(quote) or next((m for b in before if (m := HEDGES.search(b))), None)
     if hedge:
@@ -136,6 +137,10 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> st
     return None
 
 
+_NEVER_BUILT = {Category.audience, Category.style, Category.start_date, Category.deadline, Category.budget,
+                Category.approval, Category.done}  # fmt: skip
+
+
 @dataclass
 class Checked:
     points: list[Point] = field(default_factory=list)
@@ -156,11 +161,18 @@ def check_points(
         kind = ai_point.kind
         if kind == Kind.deliverable and NEGATION.search(quote) and not HEDGES.search(quote):
             kind = Kind.exclusion
+        category = ai_point.category
+        if kind == Kind.deliverable and category in _NEVER_BUILT:
+            kind = Kind.detail
+        # A quote that is only a vague word belongs to that word's subject, whatever the AI says.
+        vague = find_vague(quote)
+        if vague and vague[0].word == quote and category == Category.other:
+            category = vague[0].category
         reason = _why_unclear(text, ai_point, spans, kind)
         result.points.append(
             Point(
                 id=f"{prefix}{n}",
-                category=ai_point.category,
+                category=category,
                 kind=kind,
                 statement=ai_point.statement.strip()[:1000],
                 quote=(original or text)[spans[0].start : spans[0].end],
@@ -227,8 +239,17 @@ REQUIRED = {
 }
 
 
-def missing_points(points: list[Point]) -> list[Point]:
+_ONLINE = re.compile(r"\b(?:web ?sites?|sites?|web|apps?|online|pages?|shop|store|portal|platform|software|blog)\b", re.I)
+_NOT_ONLINE = re.compile(
+    r"\b(?:logos?|posters?|flyers?|brochures?|banners?|business cards?|videos?|illustrations?|packaging|menus? design)\b", re.I
+)
+
+
+def missing_points(points: list[Point], text: str = "") -> list[Point]:
     covered = {p.category for p in points if p.kind != Kind.exclusion}
+    if _NOT_ONLINE.search(text) and not _ONLINE.search(text):
+        # A logo has no pages, visitors or hosting, so asking about them would only confuse the client.
+        covered |= {Category.pages, Category.features, Category.hosting}
     return [
         Point(id=f"missing-{c.value}", category=c, statement=text, label=Label.missing,
               reason="The client did not mention this.")  # fmt: skip

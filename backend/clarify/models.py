@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 MAX_MESSAGE = 5000
 
@@ -55,6 +55,12 @@ class AiPoint(AiModel):
     quote: str
     kind: Kind
 
+    # Smaller models can return a listed value in different capitals.
+    @field_validator("category", "kind", mode="before")
+    @classmethod
+    def lower(cls, value):
+        return value.lower() if isinstance(value, str) else value
+
 
 class AiExtraction(AiModel):
     in_english: bool
@@ -70,13 +76,9 @@ class AiVerdicts(AiModel):
     verdicts: list[AiVerdict]
 
 
-class AiUpdate(AiModel):
+class AiUpdate(AiPoint):
     target_id: str | None
     question_number: int | None
-    category: Category
-    statement: str
-    quote: str
-    kind: Kind
 
 
 class AiUpdates(AiModel):
@@ -119,6 +121,16 @@ class Question(BaseModel):
     from_builder_test: bool = False
 
 
+class ModelUse(BaseModel):
+    """One AI call, so that the visitor can see which model did the work and what it used."""
+
+    job: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    result: str  # "used", or why the next model was tried.
+
+
 class AnalyzeRequest(BaseModel):
     # Length is checked in the route, so the visitor gets a friendly message.
     message: str = Field(max_length=100_000)
@@ -132,6 +144,7 @@ class AnalyzeResponse(BaseModel):
     rejected: int
     meaning_checked: bool
     notice: str | None = None
+    ai_calls: list[ModelUse] = Field(default_factory=list)
 
 
 class BuilderRequest(BaseModel):
@@ -159,6 +172,7 @@ class BuilderResponse(BaseModel):
     plans: list[Plan]
     differences: list[Difference]
     questions: list[Question]
+    ai_calls: list[ModelUse] = Field(default_factory=list)
 
 
 class ReplyRequest(BaseModel):
@@ -179,6 +193,7 @@ class ReplyResponse(BaseModel):
     proposals: list[Proposal]
     rejected: int
     meaning_checked: bool
+    ai_calls: list[ModelUse] = Field(default_factory=list)
 
 
 class ErrorBody(BaseModel):

@@ -11,7 +11,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", env_ignore_empty=True, extra="ignore")
 
     anthropic_api_key: SecretStr | None = None
-    claude_model: str = "claude-opus-5-6"
+    # Models from smallest to largest, separated by commas. The first is always tried first.
+    claude_models: str = "claude-haiku-5-5,claude-sonnet-5-6,claude-opus-5-6"
     # A second AI call that can lower a label but never raise one.
     meaning_check: bool = True
 

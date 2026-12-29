@@ -7,9 +7,11 @@ from enum import StrEnum
 from .models import AiModel, Difference, Kind, Label, Plan, Point, Question
 
 SIZES = {
-    "smallest": "the smallest project that would still satisfy the client's words",
-    "typical": "the project that a typical freelancer would assume from these words",
-    "fullest": "the fullest project that the client's words could reasonably allow",
+    "smallest": "the smallest project that would still satisfy the client's words: only what is written, with no extras",
+    "typical": "the project that a typical freelancer would assume from these words, with the few extras that are normal for this "
+    "kind of client even though the message does not mention them",
+    "fullest": "the fullest project that the client's words still allow: every extra that this kind of client might reasonably have "
+    "expected, unless the client ruled it out",
 }
 NOT_DECIDED = "Not decided yet"
 

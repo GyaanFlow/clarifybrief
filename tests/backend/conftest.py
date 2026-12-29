@@ -20,6 +20,9 @@ class FakeAnthropic:
         self.answers, self.sent = answers, []
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
 
+    def with_options(self, **_):
+        return self
+
     async def create(self, **request):
         self.sent.append(request)
         fields = request["output_config"]["format"]["schema"]["properties"]
@@ -51,6 +54,7 @@ def pt(category, statement, quote, kind="detail"):
 @pytest.fixture
 def app():
     def build(fake=None, **settings):
+        settings.setdefault("claude_models", "one-model")
         s = Settings(_env_file=None, anthropic_api_key="test", frontend_dist=Path("none"), **settings)
         client = TestClient(create_app(s, Claude(s, client=fake or FakeAnthropic())), raise_server_exceptions=False)
         return client

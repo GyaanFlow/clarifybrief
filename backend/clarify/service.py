@@ -2,20 +2,22 @@
 
 import asyncio
 
-from . import rules
+from . import quality, rules
 from .ai import AiUnavailable, Claude
 from .builder import SIZES, compare
 from .models import (
-    AnalyzeResponse, BuilderResponse, Label, Point, Proposal, Question, ReplyResponse, Source,
+    AnalyzeResponse, BuilderResponse, Label, ModelUse, Point, Proposal, Question, ReplyResponse, Source,
 )  # fmt: skip
 from .questions import merge, questions_for
-from .text import mask_contacts
+from .text import mask_contacts, sentence_around
 from .words import find_vague
 
 NOT_SUPPORTED = "A second check found that the client's words do not fully prove this point."
 
 
-async def _check_meaning(claude: Claude, points: list[Point], asked: dict[str, str] | None = None) -> bool:
+async def _check_meaning(
+    claude: Claude, text: str, points: list[Point], trace: list[ModelUse], asked: dict[str, str] | None = None
+) -> bool:
     """Can only lower a label. If the check itself fails, labels stay and the visitor is told."""
     confirmed = [p for p in points if p.label == Label.confirmed]
     if not claude.settings.meaning_check:
@@ -24,10 +26,19 @@ async def _check_meaning(claude: Claude, points: list[Point], asked: dict[str, s
         return True
     pairs = [{"id": p.id, "point": p.statement, "quote": mask_contacts(p.quote or "")} for p in confirmed]
     for pair in pairs:
+        point = next(p for p in confirmed if p.id == pair["id"])
+        pair["sentence"] = mask_contacts(sentence_around(text, point.spans[0]))
         if asked and pair["id"] in asked:
             pair["question"] = asked[pair["id"]]
     try:
-        verdicts = await claude.supports(pairs)
+        verdicts = await claude.supports(pairs, trace)
+        # The small model says some points are not proven: only those go to a larger model for a second opinion.
+        disputed = [pair for pair in pairs if verdicts.get(pair["id"]) is False]
+        if disputed and len(claude.models) > 1:
+            try:
+                verdicts |= await claude.supports(disputed, trace, start=1)
+            except AiUnavailable:
+                pass  # Keep the stricter answer.
     except AiUnavailable:
         return False
     for p in confirmed:
@@ -38,43 +49,62 @@ async def _check_meaning(claude: Claude, points: list[Point], asked: dict[str, s
 
 async def analyze(claude: Claude, message: str) -> AnalyzeResponse:
     masked = mask_contacts(message)
-    extraction = await claude.extract(masked)
+    trace: list[ModelUse] = []
+    extraction = await claude.extract(masked, trace, lambda a: quality.point_problems(masked, a.points))
     checked = rules.check_points(masked, extraction.points, original=message)
     points = checked.points
     vague = find_vague(message)
     if not points:
         return AnalyzeResponse(
             points=[], vague_words=vague, questions=[], quotes_found=0, rejected=checked.rejected, meaning_checked=False,
+            ai_calls=trace,
             notice="We could not find a project request here. Paste the message in which your client asks for work.",
         )  # fmt: skip
 
-    meaning_checked = await _check_meaning(claude, points)
+    meaning_checked = await _check_meaning(claude, message, points, trace)
     rules.mark_conflicts(points)
     quotes_found = len(points)
     rules.add_uncovered_vague_words(points, vague)
-    points += rules.missing_points(points)
+    points += rules.missing_points(points, message)
     notice = None
     if not extraction.in_english:
         notice = "This message does not look like English. ClarifyBrief is built for English, so check every point."
     return AnalyzeResponse(
         points=points, vague_words=vague, questions=questions_for(points), quotes_found=quotes_found,
-        rejected=checked.rejected, meaning_checked=meaning_checked, notice=notice,
+        rejected=checked.rejected, meaning_checked=meaning_checked, notice=notice, ai_calls=trace,
     )  # fmt: skip
 
 
 async def builder_test(claude: Claude, message: str, points: list[Point]) -> BuilderResponse:
     settled = [p for p in points if p.label == Label.confirmed]
     masked = mask_contacts(message)
-    plans = await asyncio.gather(*(claude.plan(masked, settled, size) for size in SIZES))
-    shown, differences, questions = compare(dict(zip(SIZES, plans, strict=True)), points)
-    return BuilderResponse(plans=shown, differences=differences, questions=merge(points, questions))
+    trace: list[ModelUse] = []
+
+    async def all_plans(start: int = 0):
+        answers = await asyncio.gather(
+            *(claude.plan(masked, settled, size, trace, lambda p: quality.plan_problems(p, points), start) for size in SIZES)
+        )
+        return dict(zip(SIZES, answers, strict=True))
+
+    plans = await all_plans()
+    if quality.plans_out_of_order(plans) and len(claude.models) > 1:
+        try:
+            plans = await all_plans(start=1)
+        except AiUnavailable:
+            pass  # The first plans are still usable.
+    shown, differences, questions = compare(plans, points)
+    return BuilderResponse(plans=shown, differences=differences, questions=merge(points, questions), ai_calls=trace)
 
 
 async def read_reply(
     claude: Claude, message: str, points: list[Point], questions: list[Question], reply: str
 ) -> ReplyResponse:
     masked = mask_contacts(reply)
-    answer = await claude.read_reply(mask_contacts(message), points, questions, masked)
+    trace: list[ModelUse] = []
+    answer = await claude.read_reply(
+        mask_contacts(message), points, questions, masked, trace,
+        lambda a: quality.point_problems(masked, a.updates, look_for_gaps=False),
+    )  # fmt: skip
     known = {p.id: p for p in points}
 
     proposals: list[Proposal] = []
@@ -97,5 +127,5 @@ async def read_reply(
                   and before.label == Label.confirmed)  # fmt: skip
             proposals.append(Proposal(id=after.id, before=before, after=after, conflict=conflict))
 
-    meaning_checked = await _check_meaning(claude, [p.after for p in proposals], asked)
-    return ReplyResponse(proposals=proposals, rejected=rejected, meaning_checked=meaning_checked)
+    meaning_checked = await _check_meaning(claude, reply, [p.after for p in proposals], trace, asked)
+    return ReplyResponse(proposals=proposals, rejected=rejected, meaning_checked=meaning_checked, ai_calls=trace)

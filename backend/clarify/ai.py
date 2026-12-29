@@ -1,9 +1,15 @@
-"""All calls to Claude. Nothing here decides a label, and no client text is ever logged."""
+"""All calls to Claude. Nothing here decides a label, and no client text is ever logged.
+
+Model ladder: the smallest model answers first. Ordinary code then looks for problems in the answer
+(see quality.py). Only an answer with problems is sent to the next larger model, and the answer with
+the fewest problems is kept.
+"""
 
 import asyncio
 import json
 import logging
 import time
+from collections.abc import Callable
 from typing import TypeVar
 
 import anthropic
@@ -11,8 +17,8 @@ from anthropic import AsyncAnthropic, transform_schema
 from pydantic import BaseModel, ValidationError
 
 from . import prompts
-from .builder import AiPlan, SIZES
-from .models import AiExtraction, AiUpdates, AiVerdicts, Point, Question
+from .builder import SIZES, AiPlan
+from .models import AiExtraction, AiUpdates, AiVerdicts, ModelUse, Point, Question
 from .settings import Settings
 
 log = logging.getLogger("clarify")
@@ -25,6 +31,10 @@ class AiUnavailable(Exception):
         self.code, self.message, self.retryable = code, message, retryable
 
 
+class TryNext(AiUnavailable):
+    """This model gave nothing usable, but a larger one might."""
+
+
 BUSY = "The AI service is busy or not responding. Your text is safe. Please try again."
 DOWN = "The AI service is unavailable right now. Your text is safe."
 UNUSABLE = "The AI gave an answer we could not use, so we threw it away. Please try again."
@@ -35,7 +45,7 @@ class Claude:
     def __init__(self, settings: Settings, client: AsyncAnthropic | None = None):
         key = settings.anthropic_api_key
         self.settings = settings
-        # The library already retries busy and network errors twice, so we add no retry layer for those.
+        self.models = [m.strip() for m in settings.claude_models.split(",") if m.strip()]
         self.client = client or (
             AsyncAnthropic(api_key=key.get_secret_value(), timeout=settings.ai_timeout_seconds) if key else None
         )
@@ -47,7 +57,7 @@ class Claude:
 
     @property
     def ready(self) -> bool:
-        return self.client is not None and time.monotonic() >= self._closed_until
+        return self.client is not None and bool(self.models) and time.monotonic() >= self._closed_until
 
     def _pause(self, seconds: float) -> None:
         self._closed_until = time.monotonic() + seconds
@@ -60,34 +70,91 @@ class Claude:
             raise AiUnavailable("daily_limit", "This demo has reached its AI limit for today.", retryable=False)
         self._calls_today += 1
 
-    async def _ask(self, system: str, content: str, shape: type[T], effort: str) -> T:
-        if self.client is None:
+    # ---- The ladder ----
+
+    async def climb(
+        self, job: str, trace: list[ModelUse], system: str, content: str, shape: type[T], effort: str,
+        problems: Callable[[T], int] = lambda _: 0, start: int = 0,
+    ) -> T:  # fmt: skip
+        """Ask the smallest model first. Move up only when the answer is unusable or has problems."""
+        if not self.client or not self.models:
             raise AiUnavailable("ai_not_configured", DOWN, retryable=False)
         if not self.ready:
             raise AiUnavailable("ai_paused", DOWN)
-        for attempt in (1, 2):
-            self._count_call()
-            async with self._slots:
-                response = await self._send(system, content, shape, effort)
-            log.info(
-                "ai shape=%s stop=%s in=%s out=%s",
-                shape.__name__, response.stop_reason, response.usage.input_tokens, response.usage.output_tokens,
-            )  # fmt: skip
-            if response.stop_reason == "refusal":
-                raise AiUnavailable("ai_refused", REFUSED, retryable=False)
-            # Any stop reason other than end_turn means the JSON may be cut short or not match.
-            if response.stop_reason == "end_turn":
-                texts = [block.text for block in response.content if block.type == "text"]
-                try:
-                    return shape.model_validate_json(texts[-1])
-                except (IndexError, ValidationError):
-                    log.warning("ai answer did not match shape=%s attempt=%s", shape.__name__, attempt)
-        raise AiUnavailable("ai_unusable", UNUSABLE)
 
-    async def _send(self, system: str, content: str, shape: type[BaseModel], effort: str):
+        best: T | None = None
+        best_use: ModelUse | None = None
+        fewest = 0
+        failure: AiUnavailable = AiUnavailable("ai_unusable", UNUSABLE)
+        ladder = self.models[min(start, len(self.models) - 1) :]
+        if len(ladder) == 1:
+            ladder = ladder * 2  # With nothing larger to try, one more attempt can still help.
+        for step, model in enumerate(ladder):
+            use = ModelUse(job=job, model=model, result="used")
+            try:
+                answer = await self._ask(use, system, content, shape, effort, last=model == self.models[-1])
+            except TryNext as e:
+                failure = e
+                use.result = e.code
+                trace.append(use)
+                # Asking the same model again helps only when its answer was cut short or malformed.
+                if step + 1 < len(ladder) and ladder[step + 1] == model and e.code != "ai_unusable":
+                    break
+                continue
+            except AiUnavailable:
+                if best is not None:
+                    break
+                raise
+            trace.append(use)
+            count = problems(answer)
+            if best is None or count < fewest:
+                if best_use:
+                    best_use.result = f"{fewest} problems found"
+                best, best_use, fewest = answer, use, count
+            else:
+                use.result = "no better"
+            if count == 0:
+                break
+            if step + 1 < len(ladder) and ladder[step + 1] == model:
+                break  # Asking the same model again would cost money without a stronger answer.
+        if best is None:
+            if failure.code == "ai_busy":
+                self._failures += 1
+                if self._failures >= 5:
+                    self._failures = 0
+                    self._pause(30)
+            raise AiUnavailable(failure.code, failure.message, failure.retryable)
+        self._failures = 0
+        return best
+
+    async def _ask(self, use: ModelUse, system: str, content: str, shape: type[T], effort: str, last: bool) -> T:
+        self._count_call()
+        async with self._slots:
+            response = await self._send(use.model, system, content, shape, effort, last)
+        use.input_tokens, use.output_tokens = response.usage.input_tokens, response.usage.output_tokens
+        log.info("ai job=%s model=%s stop=%s in=%s out=%s", use.job, use.model, response.stop_reason,
+                 use.input_tokens, use.output_tokens)  # fmt: skip
+        if response.stop_reason == "refusal":
+            raise TryNext("ai_refused", REFUSED, retryable=False)
+        # Any stop reason other than end_turn means the JSON may be cut short or not match.
+        if response.stop_reason == "end_turn":
+            texts = [block.text for block in response.content if block.type == "text"]
+            try:
+                return shape.model_validate_json(texts[-1])
+            except (IndexError, ValidationError):
+                pass
+        raise TryNext("ai_unusable", UNUSABLE)
+
+    async def _send(self, model: str, system: str, content: str, shape: type[BaseModel], effort: str, last: bool):
+        extra = {}
+        if "haiku" not in model:
+            # If a safety check declines a harmless request, another Claude model may answer it.
+            extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+        # The library retries busy and network errors. Below the top of the ladder, moving up is the retry.
+        client = self.client if last else self.client.with_options(max_retries=0)
         try:
-            response = await self.client.beta.messages.create(
-                model=self.settings.claude_model,
+            return await client.beta.messages.create(
+                model=model,
                 max_tokens=16000,
                 system=system,
                 messages=[{"role": "user", "content": content}],
@@ -95,46 +162,49 @@ class Claude:
                     "effort": effort,
                     "format": {"type": "json_schema", "schema": transform_schema(shape)},
                 },
-                # If a safety check declines a harmless request, another Claude model may answer it.
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
+                **extra,
             )
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
             log.error("ai key problem status=%s: check the API key", e.status_code)
             self._pause(60)
             raise AiUnavailable("ai_key", DOWN, retryable=False) from None
         except (anthropic.BadRequestError, anthropic.NotFoundError) as e:
-            # Also covers "credit balance is too low" and a wrong model name.
-            log.error("ai rejected the request status=%s type=%s", e.status_code, e.type)
-            self._pause(20)
-            raise AiUnavailable("ai_rejected", DOWN, retryable=False) from None
+            # Covers a wrong model name, and "credit balance is too low", which fails for every model.
+            log.error("ai rejected the request model=%s status=%s type=%s", model, e.status_code, e.type)
+            if last:
+                self._pause(20)
+            raise TryNext("ai_rejected", DOWN, retryable=False) from None
         except (anthropic.APIStatusError, anthropic.APIConnectionError) as e:
-            log.warning("ai call failed: %s", type(e).__name__)
-            self._failures += 1
-            if self._failures >= 5:
-                self._failures = 0
-                self._pause(30)
-            raise AiUnavailable("ai_busy", BUSY) from None
-        self._failures = 0
-        return response
+            log.warning("ai call failed model=%s: %s", model, type(e).__name__)
+            raise TryNext("ai_busy", BUSY) from None
 
     # ---- The four jobs ----
 
-    async def extract(self, message: str) -> AiExtraction:
-        return await self._ask(prompts.EXTRACT, prompts.wrap("client_message", message), AiExtraction, "medium")
+    async def extract(self, message: str, trace: list[ModelUse], problems: Callable[[AiExtraction], int]) -> AiExtraction:
+        content = prompts.wrap("client_message", message)
+        return await self.climb("Find points", trace, prompts.EXTRACT, content, AiExtraction, "medium", problems)
 
-    async def supports(self, pairs: list[dict]) -> dict[str, bool]:
+    async def supports(self, pairs: list[dict], trace: list[ModelUse], start: int = 0) -> dict[str, bool]:
         content = prompts.wrap("points", json.dumps(pairs, ensure_ascii=False, indent=1))
-        answer = await self._ask(prompts.SUPPORTS, content, AiVerdicts, "low")
-        return {v.id: v.supported for v in answer.verdicts}
+        ids = {p["id"] for p in pairs}
+        answer = await self.climb(
+            "Check meaning", trace, prompts.SUPPORTS, content, AiVerdicts, "low",
+            lambda a: len(ids - {v.id for v in a.verdicts}), start,
+        )  # fmt: skip
+        return {v.id: v.supported for v in answer.verdicts if v.id in ids}
 
-    async def plan(self, message: str, settled: list[Point], size: str) -> AiPlan:
+    async def plan(
+        self, message: str, settled: list[Point], size: str, trace: list[ModelUse],
+        problems: Callable[[AiPlan], int], start: int = 0,
+    ) -> AiPlan:  # fmt: skip
         content = prompts.wrap("client_message", message) + prompts.wrap("settled_points", _list_points(settled))
-        return await self._ask(prompts.PLAN.format(size=SIZES[size]), content, AiPlan, "low")
+        system = prompts.PLAN.format(size=SIZES[size])
+        return await self.climb(f"Plan: {size}", trace, system, content, AiPlan, "low", problems, start)
 
     async def read_reply(
-        self, message: str, points: list[Point], questions: list[Question], reply: str
-    ) -> AiUpdates:
+        self, message: str, points: list[Point], questions: list[Question], reply: str, trace: list[ModelUse],
+        problems: Callable[[AiUpdates], int],
+    ) -> AiUpdates:  # fmt: skip
         asked = "\n".join(f"{n}. {q.text} {' / '.join(q.options)}" for n, q in enumerate(questions, 1))
         content = (
             prompts.wrap("client_message", message)
@@ -142,7 +212,7 @@ class Claude:
             + prompts.wrap("questions_we_sent", asked or "none")
             + prompts.wrap("client_reply", reply)
         )
-        return await self._ask(prompts.REPLY, content, AiUpdates, "medium")
+        return await self.climb("Read reply", trace, prompts.REPLY, content, AiUpdates, "medium", problems)
 
 
 def _list_points(points: list[Point], ids: bool = False) -> str:
