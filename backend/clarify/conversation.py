@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass
 
-from .models import Kind, Label, Person, Point
+from .models import Kind, Label, Person, Point, Span
 from .rules import CONFLICT_REASON, ONE_VALUE, value_of
 from .text import mask_contacts
 
@@ -144,8 +144,12 @@ def _key_words(statement: str) -> set[str]:
     return {w.lower().rstrip("s") for w in _KEEP.findall(statement)} - _EMPTY
 
 
-def settle_by_time(points: list[Point], conversation: Conversation, me: list[str]) -> None:
-    """When one person gives a new value in a later message, the later one counts, and the earlier one stays visible beside it."""
+def settle_by_time(points: list[Point], conversation: Conversation, me: list[str]) -> list[Span]:
+    """When one person gives a new value in a later message, the later one counts, and the earlier one stays visible beside it.
+
+    Returns the words that are settled this way, so that nobody is asked to use them again.
+    """
+    settled: list[Span] = []
     said = conversation.client(me)
     place = {p.id: said.index(m) for p in points if (m := _message_of(p, said))}
     for category in ONE_VALUE:
@@ -159,6 +163,7 @@ def settle_by_time(points: list[Point], conversation: Conversation, me: list[str
         older = [p for p in same if place[p.id] < last]
         newest[0].earlier = [p.quote for p in older if p.quote and value_of(p) != value_of(newest[0])][:5]
         for p in [*older, *newest[1:]]:
+            settled += p.spans
             points.remove(p)
 
     # "Add a blog" in one message and "no blog" in another: only the client knows which one counts.
@@ -169,4 +174,4 @@ def settle_by_time(points: list[Point], conversation: Conversation, me: list[str
                 no.category = yes.category
                 for p in (no, yes):
                     p.label, p.reason = Label.unclear, CONFLICT_REASON
-
+    return settled

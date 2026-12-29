@@ -6,8 +6,8 @@ with a menu page. Budget is Rs 40,000.
 [10:06, 05/01/2027] Priya: No
 [18:30, 06/01/2027] Priya: Rs 60,000 is fine too`;
 const step = (page: Page, name: string) => page.getByRole("navigation").getByRole("button", { name }).click();
-const shot = (page: Page, name: string) =>
-  process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${name}.png`, fullPage: true }) : null;
+const shot = async (page: Page, name: string) =>
+  process.env.SHOTS && (await page.waitForTimeout(1500), page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${name}.png`, fullPage: true }));
 const problems = new WeakMap<Page, string[]>();
 
 test.beforeEach(({ page }) => {
@@ -42,6 +42,7 @@ test("only the client's side of a pasted chat is proof", async ({ page }) => {
   const budget = page.locator("main li").filter({ hasText: "Budget: Rs 60,000" });
   await expect(budget).toContainText("Priya, 18:30, 06/01/2027");
   await expect(budget).toContainText("Earlier: “Budget is Rs 40,000”");
+  await expect(page.getByText("“Budget is Rs 40,000”", { exact: true }), "an old value is not offered again").toHaveCount(0);
   await shot(page, "9-conversation");
 
   // The choice is kept for the later steps, also after a reload.

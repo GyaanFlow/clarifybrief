@@ -24,6 +24,9 @@ Changes that users or developers would notice, newest first. The layout follows 
 - A sample message that tries to trick the AI.
 - Undo after removing a point or a question.
 - Change the wording and the answer choices of a question, or add your own.
+- Scope Guard: compare a later message with the agreed brief, see which requests are extra work, and copy a change request.
+- Whole conversations: paste a WhatsApp chat, a chat with names or an email thread. Only the client's words can be proof, and each point shows who said it and when.
+- Hindi and Hinglish, in both scripts, with a sample message.
 - An automatic accessibility check of every step and menu page in the browser tests.
 - 30 invented test requests and a script that measures the real AI on them, with the results in `docs/AI_QUALITY.md`.
 - "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
@@ -36,6 +39,8 @@ Changes that users or developers would notice, newest first. The layout follows 
 - A title for every page, text for link previews, and an icon for the home screen of a phone.
 
 ### 🔧 Changed
+- A budget or date with two ends, such as "20,000 to 25,000", is Unclear, because one end still has to be agreed.
+- A question about our price no longer counts as the client's budget.
 - New look for every screen: ink and highlighter colours, the client's words in their own typeface, and a wavy line under unclear words. See `docs/DESIGN.md`.
 - On phones, the steps are at the bottom of the screen. On computers, the message, the exports and the reply stay in view while you scroll.
 - The first content appears in about half the time on a slow phone.

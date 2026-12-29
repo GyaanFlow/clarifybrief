@@ -57,12 +57,12 @@ Clients often send requests like this. The freelancer has to guess the rest, and
 
 <table>
   <tr>
-    <td width="50%" valign="top"><img src="docs/assets/screen-paste.png" alt="The Paste screen with a box for the client's message"><br><strong>1. Paste</strong> one client message.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screen-paste.png" alt="The Paste screen with a box for the client's message"><br><strong>1. Paste</strong> one client message, or a whole chat.</td>
     <td width="50%" valign="top"><img src="docs/assets/screen-brief.png" alt="The Brief screen with export buttons and a Ready to start check"><br><strong>2. Edit</strong> the brief, then copy it or save it as PDF or Word.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/assets/screen-questions.png" alt="The Questions screen with ranked questions beside the Builder Test"><br><strong>3. Ask</strong> the few questions that matter most.</td>
-    <td width="50%" valign="top"><img src="docs/assets/screen-reply.png" alt="The Reply screen comparing each point before and after the client's reply"><br><strong>4. Update</strong> from the reply, one accepted change at a time.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screen-reply.png" alt="The Reply screen comparing each point before and after the client's reply"><br><strong>4. Update</strong> from the reply, one accepted change at a time. Later, check new requests with Scope Guard.</td>
   </tr>
 </table>
 
@@ -92,6 +92,9 @@ These are real screens. The conversation is the app's saved example: an invented
 | 🧪 | **Builder Test** | Claude plans the smallest, a typical and the fullest project that the client's words allow. Our code compares the plans, and the differences become questions |
 | 💬 | **Easy-to-answer questions** | At most five show first, in plain words, with options such as "Not decided yet" |
 | 🔁 | **Reply Loop** | Each change must quote the client's reply and pass the same checks. A contradiction is shown, never decided for you |
+| 🛡️ **Scope Guard** | Paste what the client asks for later. Each request is compared with the agreed brief: already in it, different, or new. Then copy a change request with your price |
+| 🗨️ **Whole conversations** | Paste a WhatsApp chat or an email thread and choose which person is you. Your own words are never proof, and a later value replaces an earlier one in plain sight |
+| 🇮🇳 **Hindi and Hinglish** | "Blog nahi chahiye" and "ब्लॉग नहीं चाहिए" both mean no blog. Numbers, dates, doubts and vague words are checked in both scripts |
 
 <details>
 <summary><strong>More features</strong></summary>
@@ -148,9 +151,9 @@ The checks are ordinary code in [`rules.py`](backend/clarify/rules.py). The seco
 1. The quote must be in the message. Only letter case, spaces, and quote mark and dash styles are ignored.
 2. Every number, date and currency in the point must be in the quote.
 3. Vague words ("modern", "ASAP") and doubt words ("maybe", "around") make a point Unclear.
-4. The rest of the sentence counts too. "5-7 pages", "a blog if there is time" and "our old site had a blog" are Unclear.
+4. The rest of the sentence counts too. "5-7 pages", "a blog if there is time" and "our old site had a blog" are Unclear, and so is a budget such as "20,000 to 25,000".
 5. "No blog" is saved as not included, never as a task.
-6. Two different deadlines or budgets are both Unclear.
+6. Two different deadlines or budgets are both Unclear. In a conversation, the same person's later value counts, and the earlier one stays visible.
 7. A second AI check can lower a label, but never raise one.
 
 </details>
@@ -215,6 +218,8 @@ flowchart LR
 clarifybrief/
 ├── backend/clarify/     API, rules, prompts and the model ladder
 │   ├── rules.py         Decides every label
+│   ├── hindi.py         Hindi and Hinglish words, numbers and dates
+│   ├── conversation.py  Who wrote what in a pasted chat
 │   ├── ai.py            Makes every call to Claude
 │   └── main.py          Routes, limits and error messages
 ├── frontend/src/        One file for each screen, and Pages.tsx for the menu pages
@@ -300,7 +305,8 @@ For live reload and common problems, see [Development](docs/DEVELOPMENT.md). To 
 - Email addresses and phone numbers are hidden before the text goes to Claude.
 - The server limits message length, requests per visitor and AI calls per day.
 - A real quote can still be misread, so the quote always stays beside the point. **Check the draft before sending it.**
-- Only English is supported. Other languages show a warning.
+- English, Hindi and Hinglish are supported, and the brief is written in English. Other languages show a warning.
+- Screenshots, voice notes and files can't be read. Paste the text.
 
 ## 👥 Team
 

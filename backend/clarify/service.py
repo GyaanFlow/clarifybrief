@@ -77,11 +77,10 @@ async def analyze(claude: Claude, message: str, me: list[str] | None = None) -> 
     asked = conversation.sign(points, talk, me, message) if talk else {}
     meaning_checked = await _check_meaning(claude, message, points, trace, {i: mask_contacts(q) for i, q in asked.items()}, view)
     quotes_found = len(points)
-    if talk:
-        conversation.settle_by_time(points, talk, me)
+    settled = conversation.settle_by_time(points, talk, me) if talk else []
     rules.mark_conflicts(points)
     rules.add_uncovered_vague_words(points, vague, checked.background)
-    unused = [*rules.unused_parts(view, points, checked.background), *checked.background]
+    unused = [*rules.unused_parts(view, points, [*checked.background, *settled]), *checked.background]
     unused.sort(key=lambda s: s.start)
     points += rules.missing_points(points, view)
     notice = None

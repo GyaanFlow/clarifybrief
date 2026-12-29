@@ -105,11 +105,11 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
 );
 
 const STEP_TEXT = [
-  ["Paste", "Paste one message from your client: an email, a chat or a note."],
+  ["Paste", "Paste one message from your client, or a whole chat or email thread. English, Hindi and Hinglish work."],
   ["Review", "Every point is Confirmed, Unclear or Missing, with the client's own words beside it."],
   ["Brief", "Edit the brief, then copy it, print it or save it as a Word file. Your own lines are marked as yours."],
   ["Questions", "Send the questions that matter most, or a link where the client can tap the answers."],
-  ["Reply", "Paste the reply. You accept or reject each change, and a contradiction is shown to you."],
+  ["Reply", "Paste the reply. You accept or reject each change, and a contradiction is shown to you. For later requests, Scope Guard shows what is extra work."],
 ];
 const CHECKS = [
   ["Is the quote really in the message?", "If not, the suggestion is rejected."],
@@ -121,6 +121,8 @@ const RESULTS = [["98.3%", "of clear facts were Confirmed"], ["92.9%", "of check
 const FAQ = [
   ["Can the AI still be wrong?", "Yes. A real quote can be misread, so the quote always stays beside its point. Check the draft before you send it."],
   ["What is the Builder Test?", "Claude plans the smallest, a typical and the fullest project that the client's words allow. Our code compares the plans, and each difference becomes a question."],
+  ["What is Scope Guard?", "It compares a later message with the brief. Each request is already in the brief, different from it, or new. If the AI is not sure, it says so, and you can copy a change request with your own price."],
+  ["Can I paste a whole chat?", "Yes: a WhatsApp chat, a chat with names or an email thread. You choose which person is you, and only the client's words count as proof."],
   ["What does my client see?", "Only the questions, on a page that needs no account. Their answers stay on that page until they copy or share them."],
   ["Which languages work?", "English, Hindi and Hinglish. The brief and the questions are written in English, and the client's own words stay as they are. For other languages you see a warning."],
   ["Why was I asked to wait a few minutes?", "The number of requests is limited, so that the app stays available for everyone. Your text is kept while you wait."],

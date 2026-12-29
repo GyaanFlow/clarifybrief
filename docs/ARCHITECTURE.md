@@ -29,6 +29,7 @@ flowchart LR
 | --- | --- |
 | `frontend/src/App.tsx` | Holds the draft and moves between the five steps |
 | `frontend/src/Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
+| `frontend/src/ScopeGuard.tsx` | The second half of the Reply step: later requests and the change request |
 | `frontend/src/Loading.tsx`, `Crash.tsx` | What shows while the AI works, and after an unexpected error |
 | `frontend/src/Pages.tsx`, `team.ts` | The menu, and the How it works, Team and Privacy pages at `#/how`, `#/team` and `#/privacy` |
 | `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
@@ -36,7 +37,9 @@ flowchart LR
 | `frontend/src/example.ts`, `example.json` | The saved example, recorded by `scripts/record_example.py` |
 | `frontend/src/draft.ts` | Saves the draft in the browser, applies accepted changes, and works out which of the eight essentials are still open |
 | `backend/clarify/main.py` | Routes, limits, security headers and error messages |
-| `backend/clarify/service.py` | The three jobs: analyse, Builder Test and read a reply |
+| `backend/clarify/service.py` | The four jobs: analyse, Builder Test, read a reply and Scope Guard |
+| `backend/clarify/hindi.py` | Hindi and Hinglish words, numbers, dates and money, in both scripts |
+| `backend/clarify/conversation.py` | Finds who wrote what in a chat or an email thread, without AI |
 | `backend/clarify/rules.py`, `words.py`, `text.py` | Find the quote, compare numbers and dates, spot vague words, decide the label, list what is missing |
 | `backend/clarify/ai.py`, `prompts.py` | All calls to Claude |
 | `backend/clarify/quality.py` | Counts provable problems in an AI answer |
@@ -74,6 +77,21 @@ sequenceDiagram
 
 A client's reply follows the same path. Each change must quote the reply, and the user accepts or rejects it.
 
+## 🗨️ Whole conversations
+
+Code, not AI, splits the text into messages, and the visitor chooses which names are on their side. Then everything the client did not write is blanked out, with every position kept, before any quote is looked for. So an offer that the builder made can never be proof. The AI still reads the whole conversation, because "5" means nothing without the question before it.
+
+If one person gives a new budget or date in a later message, the later one counts and the earlier one is shown beside it. If two people disagree, or the order is not known as in most email threads, both are Unclear.
+
+## 🛡️ Scope Guard
+
+1. Claude lists the requests in the later message, each with a quote, and names the brief line it may belong to.
+2. The rules check each quote, as for any message.
+3. Code compares the values. A new amount, date or a "no" that became a "yes" is always *different*, whatever the AI says.
+4. A second AI call must agree before a request counts as *already in the brief*. If it does not, or if it fails, the verdict is *not sure*.
+
+So a mistake shows as possible extra work, not as free work.
+
 ## 📱 Answer link
 
 **Copy answer link** packs the shown questions into the part of the address after `#`. Browsers do not send that part to a server, so nothing is stored and the page works while the backend sleeps. `link.ts` checks the size and shape of every link, because anyone can write one, and `Answer.tsx` shows everything as plain text. The client's answers contain only numbers and answers. The draft remembers which questions were sent, so "2. Yes" always means the same question.
@@ -95,6 +113,7 @@ The smallest model in `CLAUDE_MODELS` answers first. The next model is asked onl
 | --- | --- | --- |
 | Code decides the label, not the AI | A guess can never be shown as confirmed | Some true points are marked Unclear |
 | Two services on Render | The page, the saved example and the answer link never wait for a sleeping server | The backend must allow the website's address |
+| The visitor says who is who in a conversation | A wrong guess would turn the builder's words into proof | One more click |
 | No database or accounts | Client messages are never stored on our server | A draft stays in one browser |
 | Limits are kept in memory | No extra service to run | They reset on restart, and only work with one running copy |
 | A fixed list of 28 items for the Builder Test | Plans can be compared by code | Unusual projects have items that the list does not cover |

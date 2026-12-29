@@ -14,7 +14,8 @@ About five minutes. Open [the live app](../README.md#-open-the-live-app) once be
 | 6. Reply Loop | Paste the answers in **Reply**, select **Find changes**, then accept one | Nothing changes until I accept it. A contradiction is shown, not decided. |
 | 7. Result | Open **Brief** and select **Download Word file** | The brief separates what the client said from what we added. It also shows what is still open, and what each reply changed. |
 | 8. Before you start | **Copy message to confirm** | One message lists what I will make and what is open, so the client can agree in writing. |
-| 9. If there is time | Open **Menu**, then **How it works** | The checks and our measured results are in the app, with links to these documents. **Team** shows who is responsible for what. |
+| 9. Later requests | In **Reply**, select **A later request**, paste "Can you also add online ordering?" and select **Compare with the brief** | Scope Guard shows what is extra work, beside the line of the brief. One click copies a change request. |
+| 10. If there is time | Open **Menu**, then **How it works** | The checks and our measured results are in the app, with links to these documents. **Team** shows who is responsible for what. |
 
 The real AI can word its answers differently each time, so describe what is on the screen, not this script.
 

@@ -81,7 +81,7 @@ def test_a_conversation_end_to_end(app):
     assert "Budget: Rs 40,000" not in found
     new = found["Budget: up to Rs 60,000"]
     assert (new["label"], new["earlier"], new["said_by"], new["said_at"]) == ("confirmed", ["Budget is Rs 40,000"], "Priya", "18:30, 06/01/2027")
-    assert not [s for s in body["unused"] if "blog" in CHAT[s["start"] : s["end"]]]
+    assert not [s for s in body["unused"] if "blog" in CHAT[s["start"] : s["end"]] or "40,000" in CHAT[s["start"] : s["end"]]]
     assert "Gaurav: the builder" in fake.sent[0]["messages"][0]["content"]
 
 
