@@ -1,8 +1,10 @@
-# Development
+# 🧰 Development
+
+[← All documents](README.md)
 
 You need Git, Python 3.13 and Node.js 22.12 or newer. Docker is optional.
 
-## First setup (Windows PowerShell)
+## 📦 First setup (Windows PowerShell)
 
 ```powershell
 git clone https://github.com/GyaanFlow/clarifybrief.git
@@ -19,9 +21,10 @@ On macOS or Linux, use `python3.13 -m venv .venv`, `source .venv/bin/activate` a
 
 Put your own key after `ANTHROPIC_API_KEY=` in `.env`. Git ignores this file. The tests do not need a key.
 
-If the project is inside OneDrive, pause syncing during installs, or keep the project in another folder.
+> [!TIP]
+> If the project is inside OneDrive, pause syncing during installs, or keep the project in another folder.
 
-## Run it
+## ▶️ Run it
 
 Use two terminals, with the virtual environment active in the first:
 
@@ -37,7 +40,7 @@ npm run dev
 
 Open the address that Vite prints. It sends API calls to the backend on port 8000. The settings are explained in [`.env.example`](../.env.example).
 
-## Test it
+## 🧪 Test it
 
 From the main folder:
 
@@ -55,7 +58,7 @@ npm run test:e2e
 
 The browser tests use a stand-in for Claude, on computer and phone sizes. They test our code, not the quality of real AI answers. Set `PYTHON` to your Python 3.13 if the tests cannot find it, or `PW_CHANNEL=msedge` to use Edge.
 
-## Common problems
+## 🩹 Common problems
 
 | Problem | Fix |
 | --- | --- |

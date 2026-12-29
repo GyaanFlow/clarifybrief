@@ -1,14 +1,24 @@
-# Deployment
+# 🚀 Deployment
+
+[← All documents](README.md)
 
 Choose **one** host. Always deploy `main`.
 
-## Before you start
+| | [Railway](#-railway) | [Render](#-render) |
+| --- | --- | --- |
+| Services | One, for the website and the backend | Two: the website and the backend |
+| You enter | Only the API key | The API key, and the website's address if Render changes it |
+| When nobody visits | Stays awake, if Serverless is off | The page opens at once. The free backend sleeps after 15 minutes |
+
+## ✅ Before you start
 
 1. Create a separate API key for the live website in the [Claude Console](https://platform.claude.com/settings/keys).
 2. Set a monthly spending limit there, because anyone with the link uses your credit.
-3. Never put the key in the repo, an issue or a chat. Enter it only on the host's settings page.
 
-## Render
+> [!CAUTION]
+> Never put the key in the repo, an issue or a chat. Enter it only on the host's settings page.
+
+## 🟣 Render
 
 [`render.yaml`](../render.yaml) creates two services: `clarifybrief` is the website, and `clarifybrief-api` is the backend. Share the link of the **website**.
 
@@ -20,7 +30,7 @@ Choose **one** host. Always deploy `main`.
 
 The website never sleeps. The free backend sleeps after 15 minutes without visits, so the first check after that can take about a minute. The page wakes it as soon as it opens. Before a demo, open the link early or use a paid plan.
 
-## Railway
+## 🚄 Railway
 
 Railway builds the `Dockerfile` by itself. One service serves both the website and the backend, so nothing else needs to be set up. There is no `railway.json`, because Railway is [retiring that file](https://docs.railway.com/infrastructure-as-code).
 
@@ -45,9 +55,10 @@ So the $5 trial credit is enough for its 30 days, with room for visitors. Claude
 
 If the website works but every AI check fails, look at the account: a trial account that Railway has not verified has [restricted outbound network access](https://docs.railway.com/pricing/free-plan). Connect GitHub to verify it.
 
-Leave **Serverless** off while people are judging the website. It saves about $1 a month, but the first visitor after a quiet period can see an [error page](https://docs.railway.com/deployments/serverless).
+> [!TIP]
+> Leave **Serverless** off while people are judging the website. It saves about $1 a month, but the first visitor after a quiet period can see an [error page](https://docs.railway.com/deployments/serverless).
 
-## Move from Railway to Render
+## 🔀 Move from Railway to Render
 
 Both setups stay in the repo, and no data needs to move, because nothing is stored on the server.
 
@@ -55,7 +66,7 @@ Both setups stay in the repo, and no data needs to move, because nothing is stor
 2. Replace the link everywhere you shared it. Answer links that were already sent still point to the old address, and drafts stay in the browser under the old address.
 3. Delete the Railway service.
 
-## Check it after every deployment
+## 🔎 Check it after every deployment
 
 - [ ] `/health` at the backend's address shows `"status": "ok"`, `"ai_ready": true` and the newest commit of `main` as `version`.
 - [ ] The five steps work on a phone and a computer, from an example message to an accepted reply.
@@ -63,10 +74,10 @@ Both setups stay in the repo, and no data needs to move, because nothing is stor
 - [ ] **See a finished example** works, and an answer link opens on a phone.
 - [ ] The host's logs show no client text.
 
-## Undo a bad deployment
+## ⏪ Undo a bad deployment
 
 Redeploy the last good version from the host's deployment list. Then revert the pull request, so `main` is correct too.
 
-## If the key leaks
+## 🔑 If the key leaks
 
 Disable it in the Claude Console, create a new one, and replace it on the host.

@@ -1,6 +1,11 @@
-# Tests
+# 🧪 Tests
 
-- `backend/`: rules, API, failures and the model ladder, with a stand-in for Claude.
-- `e2e/`: the whole workflow in a browser, on computer and phone sizes.
+| Folder | What it tests | Real AI? | Command |
+| --- | --- | :---: | --- |
+| `backend/` | Rules, API, failures and the model ladder | No | `python -m pytest tests/backend` |
+| `e2e/` | The whole workflow in a browser, on computer and phone sizes | No | `npm run test:e2e` in `frontend/` |
+| `ai/` | 30 invented messages that measure the real AI | Yes, about $0.20 | `python scripts/measure_ai.py` |
+
+The first two use a stand-in for Claude, need no key, and run on GitHub for every pull request. The results of the third are in [AI quality](../docs/AI_QUALITY.md).
 
 Sample requests are invented and contain no real client data.

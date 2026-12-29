@@ -1,8 +1,25 @@
-# AI quality
+# 📊 AI quality
+
+[← All documents](README.md)
 
 How the AI part works, how we measure it, and what the last upgrade changed. No AI is free of errors, so the design goal is that a mistake is shown as Unclear, not as Confirmed.
 
-## How an answer is checked
+## 🔍 How an answer is checked
+
+```mermaid
+flowchart LR
+    E["1. Extract<br/>smallest model"] --> P{"2. Prove<br/>code"}
+    P -->|"problems found"| R["3. Repair<br/>next larger model"]
+    R --> P
+    P -->|"no problem, or no better answer"| S["4. Second check<br/>AI, can only lower"]
+    S --> W["5. Show"]
+
+    style E fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
+    style R fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
+    style S fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
+    style P fill:#e2f3e7,stroke:#1a6b3c,stroke-width:3px,color:#1a6b3c
+    style W fill:#fffefa,stroke:#5b564a,color:#1d1b16
+```
 
 1. **Extract.** The smallest model lists points. Each has the client's exact words and a *standing*: decided, undecided or background.
 2. **Prove.** Code checks every quote, number, date, currency, doubt word, condition and "no". See `rules.py`.
@@ -12,7 +29,7 @@ How the AI part works, how we measure it, and what the last upgrade changed. No 
 
 The AI's standing and the second check can only lower a label. Neither can turn an Unclear point into a Confirmed one.
 
-## The test
+## 🧪 The test
 
 `tests/ai/cases.py` has 30 invented messages with the answers a careful person would give: vague lines, changed minds, two people who disagree, conditions, ranges, Hinglish, and three that try to give the AI orders. We tuned the prompts and rules on 20 of them. The other 10 were kept aside. Each message was sent 3 times, on 29 December 2026.
 
@@ -26,7 +43,10 @@ The AI's standing and the second check can only lower a label. Neither can turn 
 | Cost for each request | $0.0046 | $0.0034 | $0.0085 | $0.0032 |
 | Slowest request | 15.7 s | 15.0 s | 16.2 s | 8.0 s |
 
-The kept-aside numbers are the honest ones, because nothing was tuned on them. They are small: 42 checks for "Never wrongly Confirmed", so one mistake changes the result by 2.4 points. After the first run we corrected one scoring rule: a doubt is now looked for only among points of its own subject. Only the first column was measured before this correction. With it, 2 of its 17 wrong "Confirmed" results would not count, which gives 84.8%.
+> [!NOTE]
+> The kept-aside numbers are the honest ones, because nothing was tuned on them.
+
+They are small: 42 checks for "Never wrongly Confirmed", so one mistake changes the result by 2.4 points. After the first run we corrected one scoring rule: a doubt is now looked for only among points of its own subject. Only the first column was measured before this correction. With it, 2 of its 17 wrong "Confirmed" results would not count, which gives 84.8%.
 
 Run it again after changing a prompt, a rule or a model. It costs about $0.20:
 
@@ -36,14 +56,14 @@ python scripts/measure_ai.py
 
 Use `--kept-aside` only for a final check. If you tune on those requests, write new ones.
 
-## Known mistakes
+## 🐞 Known mistakes
 
 - "Perhaps Android later" was sometimes read as background. It then appears under "Not used yet", not as Unclear.
 - A budget such as "Not more than £650" was sometimes put under another subject, so budget was reported as missing.
 - A brochure's date for sending the text was sometimes read as a second deadline.
 - "No training needed" in a reply was once added as a detail, not under "Not included".
 
-## Research we used
+## 📖 Research we used
 
 | Source | What we took from it |
 | --- | --- |

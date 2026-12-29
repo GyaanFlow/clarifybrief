@@ -1,0 +1,17 @@
+name: 📌 Task
+description: A piece of work
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What will be better, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: "- [ ] "
+    validations:
+      required: true

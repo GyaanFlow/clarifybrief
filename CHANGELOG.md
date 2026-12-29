@@ -1,10 +1,10 @@
-# Changelog
+# 📝 Changelog
 
 Changes that users or developers would notice, newest first. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
-### Added
+### ✨ Added
 - Paste, review, edit, questions and reply screens for computers and phones.
 - Evidence rules that decide Confirmed, Unclear and Missing.
 - Model ladder that asks the smallest Claude model first.
@@ -13,7 +13,6 @@ Changes that users or developers would notice, newest first. The layout follows 
 - Render setup with the website and the backend as two services, so that the page opens at once.
 - The running commit in `/health`, so a deployment can be checked.
 - Documentation for the architecture, API, development and deployment.
-
 - Answer link: the client taps the answers on a phone, without signing in, and sends them back as text.
 - "Not used yet" list: client words that no point covers, which you can add, ask about or ignore.
 - Save the brief as a PDF, or download it as a Word file.
@@ -26,15 +25,16 @@ Changes that users or developers would notice, newest first. The layout follows 
 - Undo after removing a point or a question.
 - 30 invented test requests and a script that measures the real AI on them, with the results in `docs/AI_QUALITY.md`.
 - "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
+- New README with real screenshots, diagrams and results, and a privacy page.
 
-### Changed
+### 🔧 Changed
 - Railway needs only the API key. The visitor's address is found by itself there.
 - The backend sends the website compressed, and browsers keep the built files, so a second visit loads faster.
 - The second AI check reads the whole message, so it notices when the client changes or doubts something elsewhere.
 - A larger model gets the list of problems to repair, and the ladder stops when it does no better.
 - A model that hangs no longer uses up the time of the next one.
 
-### Fixed
+### 🐛 Fixed
 - A value that the client replaced ("the budget was $4,000, now $5,500") no longer looks like a contradiction.
 - A quote that ends with a full stop is no longer judged by the sentence after it.
 - "We have no photos, so please find some" is no longer read as something the client does not want.

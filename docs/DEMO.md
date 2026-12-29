@@ -1,4 +1,6 @@
-# Demo script
+# 🎬 Demo script
+
+[← All documents](README.md)
 
 About five minutes. Open the website once before you start, because a free server needs about a minute to wake up.
 
@@ -15,4 +17,5 @@ About five minutes. Open the website once before you start, because a free serve
 
 The real AI can word its answers differently each time, so describe what is on the screen, not this script.
 
-**If the AI or the internet fails:** select **See a finished example**. It is a real recording with its date on the screen. Say that it is a recording.
+> [!TIP]
+> **If the AI or the internet fails:** select **See a finished example**. It is a real recording with its date on the screen. Say that it is a recording.

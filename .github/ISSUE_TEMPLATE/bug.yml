@@ -1,0 +1,36 @@
+name: 🐛 Bug
+description: Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not paste a real client message or a key.** This page is public."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Open ...
+        2. Select ...
+    validations:
+      required: true
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where in the app?
+      options: [Paste, Review, Brief, Questions, Reply, The client's answer page, Somewhere else]
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: "Android phone, Chrome"
+  - type: input
+    id: request
+    attributes:
+      label: Request ID from the error, if shown

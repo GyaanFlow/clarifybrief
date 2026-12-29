@@ -1,4 +1,6 @@
-# API
+# 🔌 API
+
+[← All documents](README.md)
 
 The website uses these routes. Data shapes are in [`backend/clarify/models.py`](../backend/clarify/models.py).
 
@@ -13,7 +15,7 @@ The website uses these routes. Data shapes are in [`backend/clarify/models.py`](
 
 A message or reply can have 5,000 characters. Each visitor can send 40 requests in 10 minutes, and the whole service can make 600 AI calls a day. Both limits are settings, listed in [`.env.example`](../.env.example).
 
-## Errors
+## 🚨 Errors
 
 Every error has the same shape:
 

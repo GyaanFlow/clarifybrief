@@ -1,19 +1,29 @@
-# Architecture
+# 🧱 Architecture
+
+[← All documents](README.md)
 
 ClarifyBrief is a website and a Python backend. On Render they are two services, so the page opens at once while the free backend wakes up. The Docker image holds both, for your own computer or Railway. There is no database.
 
 ```mermaid
 flowchart LR
-  B[Website in the browser] -->|message| M[Routes and limits]
+  B["Website in the browser"] -->|message| M["Routes and limits"]
   M --> S[Service]
   S -->|contacts hidden| A[Model ladder]
   A <--> C[Claude API]
   S --> R[Rules: Confirmed, Unclear or Missing]
   R --> B
   B <--> L[(Draft in the browser)]
+
+  style B fill:#fff0d1,stroke:#8a4b00,stroke-width:2px,color:#1d1b16
+  style L fill:#fff0d1,stroke:#8a4b00,color:#1d1b16
+  style M fill:#fffefa,stroke:#5b564a,color:#1d1b16
+  style S fill:#fffefa,stroke:#5b564a,color:#1d1b16
+  style A fill:#fffefa,stroke:#5b564a,color:#1d1b16
+  style C fill:#1d1b16,stroke:#ffe066,stroke-width:2px,color:#faf7ee
+  style R fill:#e2f3e7,stroke:#1a6b3c,stroke-width:3px,color:#1a6b3c
 ```
 
-## Parts
+## 🧩 Parts
 
 | Part | Job |
 | --- | --- |
@@ -30,7 +40,26 @@ flowchart LR
 | `backend/clarify/quality.py` | Counts provable problems in an AI answer |
 | `backend/clarify/builder.py`, `questions.py` | Compare the three plans, and write and rank the questions |
 
-## How one message is analysed
+## 🔄 How one message is analysed
+
+```mermaid
+sequenceDiagram
+    participant W as Website
+    participant S as Server
+    participant C as Claude
+    participant R as Rules (code)
+    W->>S: The client's message
+    S->>S: Check the limits, hide contacts
+    S->>C: Find the points and their quotes
+    C-->>S: Points, without labels
+    S->>R: Check quotes, numbers, dates and doubts
+    R-->>S: Confirmed or Unclear
+    S->>C: Does each Confirmed quote prove its point?
+    C-->>S: Can only lower a label
+    S->>R: What is missing?
+    R-->>S: Missing points
+    S-->>W: Labels, quotes and questions
+```
 
 1. The server checks the size and the visitor's limit.
 2. Email addresses and phone numbers are replaced with characters of the same length, so quote positions stay correct.
@@ -43,21 +72,22 @@ flowchart LR
 
 A client's reply follows the same path. Each change must quote the reply, and the user accepts or rejects it.
 
-## Answer link
+## 📱 Answer link
 
 **Copy answer link** packs the shown questions into the part of the address after `#`. Browsers do not send that part to a server, so nothing is stored and the page works while the backend sleeps. `link.ts` checks the size and shape of every link, because anyone can write one, and `Answer.tsx` shows everything as plain text. The client's answers contain only numbers and answers. The draft remembers which questions were sent, so "2. Yes" always means the same question.
 
-## Saved example
+## 📼 Saved example
 
 **See a finished example** opens one invented conversation that was recorded from the real AI. It is part of the website, so it makes no network calls and works while the backend sleeps or the AI is at its limit. The date is always shown. The visitor's own draft is kept, and comes back when the example is closed.
 
-Never edit `example.json` by hand. If the data shapes or rules change, `tests/backend/test_example.py` fails, and the example must be recorded again with a real key: `python scripts/record_example.py`.
+> [!WARNING]
+> Never edit `example.json` by hand. If the data shapes or rules change, `tests/backend/test_example.py` fails, and the example must be recorded again with a real key: `python scripts/record_example.py`.
 
-## Model ladder
+## 🪜 Model ladder
 
 The smallest model in `CLAUDE_MODELS` answers first. The next model is asked only when the answer is refused, unusable or has problems that our code can prove, or when the model is busy. It gets a list of those problems to repair. The answer with the fewest problems is kept, and the ladder stops when a larger model does no better. A model that hangs is stopped after 30 seconds, so that the next one still has time. [AI_QUALITY.md](AI_QUALITY.md) has the measurements. In the meaning check, only the disputed points go to a larger model.
 
-## Decisions
+## 🧭 Decisions
 
 | Decision | Why | Cost |
 | --- | --- | --- |
