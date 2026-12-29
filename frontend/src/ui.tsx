@@ -19,6 +19,10 @@ export function Badge({ point }: { point: Pick<Point, "label" | "source"> }) {
   );
 }
 
+/** The client's exact words. A bare "Yes" is shown with the question that it answers. */
+export const Quote = ({ of: { quote, answer_to } }: { of: { quote: string | null; answer_to?: string | null } }) =>
+  quote ? <><span className="quote">“{quote}”</span>{answer_to && <span className="text-soft"> in answer to: {answer_to}</span>}</> : null;
+
 interface CopyProps { text: string; children: ReactNode; say: (s: string) => void; copied?: () => void; plain?: boolean }
 
 export function CopyButton({ text, children, say, copied, plain }: CopyProps) {

@@ -10,7 +10,8 @@ About five minutes. Open the website once before you start, because a free serve
 | 4. Builder Test | Open **Questions** and run it | Three plans from the same words. Where they differ, there is a question to ask. |
 | 5. The client | **Copy answer link**, and open it on a phone | The client taps the answers, without an account. |
 | 6. Reply Loop | Paste the answers in **Reply**, then accept one change | Nothing changes until I accept it. A contradiction is shown, not decided. |
-| 7. Result | Open **Brief** and download it | The brief separates what the client said from what we added. |
+| 7. Result | Open **Brief** and download it | The brief separates what the client said from what we added. It also shows what is still open, and what each reply changed. |
+| 8. Before you start | **Copy message to confirm** | One message lists what I will make and what is open, so the client can agree in writing. |
 
 The real AI can word its answers differently each time, so describe what is on the screen, not this script.
 

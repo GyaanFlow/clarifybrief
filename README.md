@@ -35,9 +35,10 @@ Code in [`backend/clarify/rules.py`](backend/clarify/rules.py) checks every sugg
 1. The quote must be in the message. Only letter case, spaces, and quote mark and dash styles are ignored.
 2. Every number, date and currency in the point must be in the quote.
 3. Vague words ("modern", "ASAP") and doubt words ("maybe", "around") make a point Unclear.
-4. "No blog" is saved as not included, never as a task.
-5. Two different deadlines or budgets are both Unclear.
-6. A second AI check can lower a label, but never raise one.
+4. The rest of the sentence counts too. "5-7 pages", "a blog if there is time" and "our old site had a blog" are Unclear.
+5. "No blog" is saved as not included, never as a task.
+6. Two different deadlines or budgets are both Unclear.
+7. A second AI check can lower a label, but never raise one.
 
 A fixed list then finds what is Missing, whatever the AI says.
 

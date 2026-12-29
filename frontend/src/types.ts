@@ -17,6 +17,7 @@ export interface Point {
   label: Label;
   source: Source;
   reason: string | null;
+  answer_to?: string | null; // The question, when the quote is only a short answer such as "Yes".
 }
 
 export interface VagueWord extends Span { word: string; category: Category }

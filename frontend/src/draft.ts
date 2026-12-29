@@ -1,4 +1,4 @@
-import type { Analysis, BuilderTest, Kind, Point, Proposal, Question, Span } from "./types";
+import type { Analysis, BuilderTest, Category, Kind, Point, Proposal, Question, Span } from "./types";
 import { CATEGORY_NAME } from "./types";
 
 export const STEPS = ["Paste", "Review", "Brief", "Questions", "Reply"] as const;
@@ -21,11 +21,15 @@ export interface Draft {
   reply: string;
   proposals: Proposal[] | null;
   replyRejected: number;
+  changes: Change[];
 }
+
+/** One accepted change from a client's reply. */
+export interface Change { category: Category; before: string | null; after: string; quote: string | null; answer_to?: string | null }
 
 export const EMPTY: Draft = {
   step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], dropped: [], showAll: false, ticked: [],
-  builder: null, reply: "", proposals: null, replyRejected: 0,
+  builder: null, reply: "", proposals: null, replyRejected: 0, changes: [],
 };
 
 const KEY = "clarifybrief-draft-1";
@@ -99,8 +103,16 @@ export function stillOpen(questions: Question[], points: Point[]): Question[] {
 
 const ONE_VALUE = ["deadline", "start_date", "budget"];
 
-export function accept(points: Point[], { before, after }: Proposal): Point[] {
-  const at = before ? points.findIndex((p) => p.id === before.id) : -1;
+/** The point that a change replaces now. A second answer about one point is added, so that the first is not lost. */
+function replaced(points: Point[], { before, after }: Proposal): Point | undefined {
+  const now = before ? points.find((p) => p.id === before.id) : undefined;
+  return now?.source === "reply" && settled(now) && !ONE_VALUE.includes(after.category) ? undefined : now;
+}
+
+export function accept(points: Point[], change: Proposal): Point[] {
+  const { after } = change;
+  const now = replaced(points, change);
+  const at = now ? points.indexOf(now) : -1;
   const next = [...points];
   const id = at >= 0 ? points[at].id : `${after.id}-${points.length}`;
   if (at >= 0) next[at] = { ...after, id };
@@ -108,6 +120,27 @@ export function accept(points: Point[], { before, after }: Proposal): Point[] {
   if (after.label !== "confirmed" || !ONE_VALUE.includes(after.category)) return next;
   // A settled deadline or budget also settles the other open answers about it.
   return next.filter((p) => p.id === id || p.category !== after.category || settled(p));
+}
+
+/** Missing points have no answer yet, so the change starts from nothing. */
+export function changeOf(points: Point[], change: Proposal): Change {
+  const now = replaced(points, change);
+  const { category, statement, quote, answer_to } = change.after;
+  return { category, before: now && now.label !== "missing" ? now.statement : null, after: statement, quote, answer_to };
+}
+
+// The same subjects as REQUIRED in backend/clarify/rules.py.
+const ESSENTIALS: Category[] = ["pages", "features", "content", "deadline", "budget", "hosting", "approval", "done"];
+
+/**
+ * What must be clear before work starts. A subject with no point does not apply (a logo has no pages) or was removed
+ * by the visitor, so it is left out. One open point keeps the whole subject open.
+ */
+export function readiness(points: Point[]): { category: Category; clear: boolean }[] {
+  return ESSENTIALS.flatMap((category) => {
+    const about = points.filter((p) => p.category === category && p.kind !== "exclusion");
+    return about.length ? [{ category, clear: about.every(settled) }] : [];
+  });
 }
 
 const line = (p: Point) => {
@@ -126,6 +159,23 @@ export function briefText(points: Point[]): string {
     part("FROM THE CLIENT", s.client.map(line)),
     part("NOT INCLUDED", s.excluded.map(line)),
     part("TO BE CONFIRMED", s.open.map((p) => openLine(p))),
+  ].filter(Boolean).join("\n\n");
+}
+
+/** A friendly message that lets the client catch a mistake before the work starts. */
+export function confirmText(points: Point[]): string {
+  const s = sections(points);
+  const rows = (list: Point[]) => list.map((p) => `- ${p.statement}`);
+  const part = (title: string, list: string[]) => (list.length ? `${title}\n${list.join("\n")}` : "");
+  return [
+    "Hi! Before I start, please check that I understood you correctly.",
+    part("Goal:", rows(s.goal)),
+    part("I will make:", rows(s.deliverables)),
+    part("Details:", rows(s.details)),
+    part("You will provide:", rows(s.client)),
+    part("Not included:", rows(s.excluded)),
+    part("Still open:", [...new Set(s.open.map((p) => `- ${CATEGORY_NAME[p.category]}`))]),
+    "Is anything wrong or missing? Please reply with any changes.",
   ].filter(Boolean).join("\n\n");
 }
 

@@ -77,7 +77,7 @@ test("questions, Builder Test and Reply Loop", async ({ page }) => {
   await page.getByRole("button", { name: "Accept: Budget: $900" }).click();
   await page.getByRole("button", { name: "Reject: Deadline: 5 April" }).click();
   await page.getByRole("button", { name: "Open the brief" }).click();
-  await expect(page.getByText("Budget: $900", { exact: true })).toBeVisible();
+  await expect(page.getByRole("paragraph").filter({ hasText: "Budget: $900" })).toBeVisible();
   await expect(page.getByText("Deadline: by 20 March", { exact: true })).toBeVisible();
   await step(page, "Questions");
   await expect(page.getByText("What budget range")).toHaveCount(0);
@@ -234,4 +234,59 @@ test("a draft saved by an older version still opens", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
   await step(page, "Questions");
   await expect(page.getByRole("button", { name: "Copy 5 questions" })).toBeVisible();
+});
+
+test("the brief shows what is still open, what a reply changed and a message to confirm", async ({ page }) => {
+  await analyse(page);
+  await step(page, "Brief");
+  const ready = page.getByRole("region", { name: "Ready to start?" });
+  await expect(ready).toContainText("4 of 8 essentials are clear");
+  await expect(ready.getByRole("listitem").filter({ hasText: "Budget" })).toContainText("still open");
+  await expect(page.getByRole("heading", { name: "What the client's replies changed" })).toHaveCount(0);
+  await step(page, "Reply");
+  await page.getByLabel("Your client's reply").fill("Budget is $900. Please finish by 5 April instead.");
+  await page.getByRole("button", { name: "Find changes" }).click();
+  await page.getByRole("button", { name: "Accept: Budget: $900" }).click();
+  await page.getByRole("button", { name: "Accept: Deadline: 5 April" }).click();
+  await page.getByRole("button", { name: "Open the brief" }).click();
+  await expect(ready.getByRole("listitem").filter({ hasText: "Budget" })).toContainText("clear");
+  const changes = page.getByRole("region", { name: "What the client's replies changed" });
+  await expect(changes.getByRole("listitem")).toHaveCount(2);
+  await expect(changes).toContainText("New: Budget: $900");
+  await expect(changes).toContainText("Deadline: by 20 March");
+  await shot(page, "8-changes");
+  await page.getByRole("button", { name: "Copy message to confirm" }).click();
+  await expect.poll(() => clipboard(page)).toContain("please check that I understood you correctly");
+  const text = await clipboard(page);
+  expect(text).toContain("I will make:\n- ");
+  expect(text).not.toContain("20 March");
+  await page.reload();
+  await expect(changes.getByRole("listitem")).toHaveCount(2);
+});
+
+test("two answers about one missing point are both kept, with their questions", async ({ page }) => {
+  await analyse(page);
+  const missing = { id: "missing-budget", category: "content", statement: "Who provides the text and pictures", quote: null, label: "missing", kind: "detail", source: "client", reason: null, suggestion: null };
+  const answer = (id: string, statement: string, answer_to: string) => ({
+    id, before: missing, conflict: false,
+    after: { ...missing, id, statement, label: "confirmed", source: "reply", quote: "Yes", answer_to },
+  });
+  await page.route("**/reply", (route) => route.fulfill({ json: { ai_calls: [], proposals: [
+    answer("r1", "The client writes the text", "Will you write the text?"),
+    answer("r2", "The client sends the photos", "Will you send the photos?"),
+  ] } }));
+  await step(page, "Reply");
+  await page.getByLabel("Your client's reply").fill("1. Yes\n2. Yes");
+  await page.getByRole("button", { name: "Find changes" }).click();
+  await expect(page.locator("#main")).toContainText("“Yes” in answer to: Will you write the text?");
+  await page.getByRole("button", { name: "Accept: The client writes the text" }).click();
+  await page.getByRole("button", { name: "Accept: The client sends the photos" }).click();
+  await page.getByRole("button", { name: "Open the brief" }).click();
+  const changes = page.getByRole("region", { name: "What the client's replies changed" });
+  await expect(changes).toContainText("New: The client sends the photos");
+  await expect(changes).toContainText("in answer to: Will you send the photos?");
+  await page.reload();
+  await step(page, "Review");
+  await expect(page.locator("#main")).toContainText("The client writes the text");
+  await expect(page.locator("#main")).toContainText("The client sends the photos");
 });

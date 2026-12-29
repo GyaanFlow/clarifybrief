@@ -8,8 +8,8 @@ from .builder import SIZES, compare
 from .models import (
     AnalyzeResponse, BuilderResponse, Label, ModelUse, Point, Proposal, Question, ReplyResponse, Source,
 )  # fmt: skip
-from .questions import merge, questions_for, repeated_in
-from .text import mask_contacts, sentence_around
+from .questions import is_about, merge, questions_for, repeated_in
+from .text import mask_contacts, sentence_around, without_list_numbers
 from .words import find_vague
 
 NOT_SUPPORTED = "A second check found that the client's words do not fully prove this point."
@@ -97,6 +97,11 @@ async def builder_test(claude: Claude, message: str, points: list[Point]) -> Bui
     return BuilderResponse(plans=shown, differences=differences, questions=merge(points, questions), ai_calls=trace)
 
 
+def _is_bare(quote: str, q: Question) -> bool:
+    words = " ".join(without_list_numbers(quote).split()).strip(" .!,").lower()
+    return len(words.split()) <= 3 or words in (o.lower() for o in q.options)
+
+
 async def read_reply(
     claude: Claude, message: str, points: list[Point], questions: list[Question], reply: str
 ) -> ReplyResponse:
@@ -122,6 +127,11 @@ async def read_reply(
                 q = questions[update.question_number - 1]
                 asked[after.id] = f"{q.text} Options: {' / '.join(q.options)}" if q.options else q.text
             before = known.get(update.target_id or "")
+            # "Yes" means nothing without its question, so show the question and never let it settle another point.
+            if after.id in asked and _is_bare(after.quote or "", q):
+                after.answer_to = q.text
+                if before and not is_about(q, before):
+                    before = None
             conflict = (
                 before is not None
                 and before.label == Label.confirmed
