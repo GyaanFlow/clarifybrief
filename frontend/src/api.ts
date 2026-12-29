@@ -1,7 +1,9 @@
 import type { Analysis, BuilderTest, Point, Question, ReplyResult, VagueWord } from "./types";
 
 // Empty when the backend serves this website itself.
-const BASE = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+// Render gives the backend's address without "https://".
+const HOST: string = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+const BASE = !HOST || HOST.includes("://") ? HOST : `https://${HOST}`;
 
 export class ApiError extends Error {
   retryable: boolean;

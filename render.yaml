@@ -1,7 +1,38 @@
-# Render Blueprint. Render asks for the API key when you create the service, and it is never stored here.
+# Render Blueprint. Render asks for the API key when you create the services, and it is never stored here.
 services:
+  # The website. It never sleeps, so the page, the saved example and the client's answer link always open at once.
   - type: web
     name: clarifybrief
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci --no-audit --no-fund && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        fromService:
+          name: clarifybrief-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_HOSTNAME
+    # The same headers as in backend/clarify/main.py, plus permission to call the backend.
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.onrender.com; frame-ancestors 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+
+  # The backend. On the free plan it sleeps after a quiet period, and the website wakes it.
+  - type: web
+    name: clarifybrief-api
     runtime: docker
     plan: free
     healthCheckPath: /health
@@ -10,3 +41,6 @@ services:
         sync: false
       - key: CLIENT_IP_HEADER
         value: CF-Connecting-IP
+      # The website's address. Change it if Render gives the website a different one.
+      - key: ALLOWED_ORIGINS
+        value: https://clarifybrief.onrender.com

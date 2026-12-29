@@ -1,6 +1,6 @@
 # Architecture
 
-ClarifyBrief is one service. The Python backend answers API calls and also serves the built website, so there is one public link and one thing to deploy. There is no database.
+ClarifyBrief is a website and a Python backend. On Render they are two services, so the page opens at once while the free backend wakes up. The Docker image holds both, for your own computer or Railway. There is no database.
 
 ```mermaid
 flowchart LR
@@ -62,7 +62,7 @@ The smallest model in `CLAUDE_MODELS` answers first. The next model is asked onl
 | Decision | Why | Cost |
 | --- | --- | --- |
 | Code decides the label, not the AI | A guess can never be shown as confirmed | Some true points are marked Unclear |
-| One service for website and API | One link, no cross-website setup | Both restart together |
+| Two services on Render | The page, the saved example and the answer link never wait for a sleeping server | The backend must allow the website's address |
 | No database or accounts | Client messages are never stored on our server | A draft stays in one browser |
 | Limits are kept in memory | No extra service to run | They reset on restart, and only work with one running copy |
 | A fixed list of 28 items for the Builder Test | Plans can be compared by code | Unusual projects have items that the list does not cover |
