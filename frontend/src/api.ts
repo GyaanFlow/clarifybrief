@@ -1,4 +1,4 @@
-import type { Analysis, BuilderTest, Point, Question, ReplyResult, VagueWord } from "./types";
+import type { Analysis, BuilderTest, Person, Point, Question, ReplyResult, ScopeResult, VagueWord } from "./types";
 
 // Empty when the backend serves this website itself.
 // Render gives the backend's address without "https://".
@@ -39,9 +39,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   );
 }
 
-export const analyze = (message: string) => post<Analysis>("/analyze", { message });
-export const builderTest = (message: string, points: Point[]) =>
-  post<BuilderTest>("/builder-test", { message, points });
-export const readReply = (message: string, points: Point[], questions: Question[], reply: string) =>
-  post<ReplyResult>("/reply", { message, points, questions, reply });
+/** `me` holds the names on the builder's side of a conversation, or null when the text is one message. */
+type Me = string[] | null;
+/** Who takes part, or nobody when the text is one message. Uses no AI. */
+export const whoTalks = (message: string) => post<{ people: Person[] }>("/conversation", { message });
+export const analyze = (message: string, me: Me) => post<Analysis>("/analyze", { message, me });
+export const builderTest = (message: string, me: Me, points: Point[]) =>
+  post<BuilderTest>("/builder-test", { message, me, points });
+export const readReply = (message: string, me: Me, points: Point[], questions: Question[], reply: string) =>
+  post<ReplyResult>("/reply", { message, me, points, questions, reply });
+export const checkScope = (points: Point[], later: string) => post<ScopeResult>("/scope", { points, later });
 export const wake = () => fetch(BASE + "/health").then((r) => r.ok);

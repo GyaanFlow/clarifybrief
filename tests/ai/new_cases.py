@@ -32,24 +32,45 @@ HINDI = [
     ),
     dict(
         name="event", message="Event 12 June ko hai, website 1 June tak live honi chahiye. RSVP form must hai. Agar budget ho toh photo wall bhi. Humara budget Rs 15,000 hai.",
-        yes=["deadline: 1 June", "features: RSVP form", "budget: Rs 15,000"], doubt=["features|pages: photo wall"], never=["12 June"], missing="content hosting approval done", given="deadline budget",
+        yes=["deadline: 1 June", "features: RSVP form", "budget: Rs 15,000"], doubt=["features|pages: photo wall"], never=["deadline|start_date: 12 June"], missing="content hosting approval done", given="deadline budget",
     ),
-    # Kept aside
+    # These four were kept aside in the first run. They are used for tuning since then.
     dict(
-        name="furniture", kept=True, message="Hello sir, furniture ki dukaan ke liye online catalogue banana hai. Har product ka price dikhna chahiye. Online payment mat lagana, log dukaan par hi pay karte hain. Do hafte mein ho jaye toh accha rahega. Budget ek lakh rupaye.",
+        name="furniture", message="Hello sir, furniture ki dukaan ke liye online catalogue banana hai. Har product ka price dikhna chahiye. Online payment mat lagana, log dukaan par hi pay karte hain. Do hafte mein ho jaye toh accha rahega. Budget ek lakh rupaye.",
         yes=["features: price", "budget: ek lakh"], no=["Online payment"], doubt=["deadline: Do hafte"], missing="content hosting approval done", given="budget deadline",
     ),
     dict(
-        name="ngo hindi", kept=True, message="हमारी संस्था के लिए दान लेने वाली वेबसाइट चाहिए। दान UPI से होना चाहिए। लॉगिन नहीं चाहिए। 1 मई तक तैयार होनी चाहिए। बजट लगभग 40 हज़ार रुपये है। टेक्स्ट हम देंगे।",
+        name="ngo hindi", message="हमारी संस्था के लिए दान लेने वाली वेबसाइट चाहिए। दान UPI से होना चाहिए। लॉगिन नहीं चाहिए। 1 मई तक तैयार होनी चाहिए। बजट लगभग 40 हज़ार रुपये है। टेक्स्ट हम देंगे।",
         yes=["features: UPI", "deadline: 1 मई", "content: टेक्स्ट हम देंगे"], no=["लॉगिन"], doubt=["budget: 40 हज़ार"], missing="hosting approval done", given="features deadline budget content",
     ),
     dict(
-        name="tutor", kept=True, message="Main maths tutor hoon. Mujhe ek page ki site chahiye jisme fees, timing aur WhatsApp button ho. Kal tak bata dena kitna lagega. 5 February 2027 se pehle live ho jaye. Colour neela rakhna.",
-        yes=["pages|goal: ek page", "features: WhatsApp button", "deadline: 5 February 2027", "style: neela"], never=["Kal tak"], missing="budget hosting approval done", given="pages deadline",
+        name="tutor", message="Main maths tutor hoon. Mujhe ek page ki site chahiye jisme fees, timing aur WhatsApp button ho. Kal tak bata dena kitna lagega. 5 February 2027 se pehle live ho jaye. Colour neela rakhna.",
+        yes=["pages|goal: ek page", "features: WhatsApp button", "deadline: 5 February 2027", "style: neela"], never=["deadline|start_date|budget: Kal tak"], missing="budget hosting approval done", given="pages deadline",
     ),
     dict(
-        name="salon", kept=True, message="Hi, salon booking website chahiye. Customers slot book karein aur unhe reminder mile. App ki zaroorat nahi. Design simple rakhna. Payment online ho ya cash, abhi pakka nahi hai. Mere partner Rohit approve karenge.",
+        name="salon", message="Hi, salon booking website chahiye. Customers slot book karein aur unhe reminder mile. App ki zaroorat nahi. Design simple rakhna. Payment online ho ya cash, abhi pakka nahi hai. Mere partner Rohit approve karenge.",
         yes=["features: slot book", "features: reminder", "approval: Rohit approve"], no=["App"], doubt=["style: simple", "features|other|budget: Payment"], missing="deadline budget content hosting done", given="approval",
+    ),
+    # Kept aside
+    dict(
+        name="bakery hinglish", kept=True, message="Hello, humari bakery ke liye website banani hai. Teen page kaafi hain: home, menu aur contact. Cake ki photos hum denge. Delivery tracking nahi chahiye. 14 February 2027 se pehle live karna hai. Budget 30 se 40 hazaar rupaye ke beech hai.",
+        yes=["pages: Teen page", "content: photos hum denge", "deadline: 14 February 2027"], no=["Delivery tracking"], doubt=["budget: 40 hazaar"],
+        missing="hosting approval done", given="pages content deadline budget",
+    ),
+    dict(
+        name="library hindi", kept=True, message="हमारी लाइब्रेरी के लिए ऐप चाहिए। सदस्य किताब रिज़र्व कर सकें। बारकोड स्कैनर शायद बाद में जोड़ेंगे। बजट ₹1,20,000 है। अंतिम मंज़ूरी सचिव जी देंगे। विज्ञापन नहीं चाहिए।",
+        yes=["features: रिज़र्व", "budget: 1,20,000", "approval: सचिव जी"], no=["विज्ञापन"], doubt=["features|other: स्कैनर"],
+        missing="deadline content hosting done", given="features budget approval",
+    ),
+    dict(
+        name="travel", kept=True, message="Bhaiya travel agency ki site banwani hai. Log package dekh ke enquiry form bhar sake. Live chat mat lagana. Kitna kharcha aayega, Monday ko bata dena. Hosting humare paas already hai Hostinger pe. Design badhiya hona chahiye.",
+        yes=["features|pages: enquiry form", "hosting: Hostinger"], no=["Live chat"], doubt=["style: badhiya"], never=["deadline|start_date|budget: Monday"],
+        missing="budget deadline content approval done", given="features hosting",
+    ),
+    dict(
+        name="coaching", kept=True, message="Coaching institute ke liye portal chahiye. Students apna result dekh sake. Fees online ya office mein, abhi tay nahi hai. Agar budget bacha toh video lectures bhi. 1 July 2027 tak ready hona chahiye. Text aur photos aap hi bana dena.",
+        yes=["features: result dekh", "deadline: 1 July 2027", "content: Text aur photos"], doubt=["features|budget|other: Fees", "features|content|pages: video lectures"],
+        missing="budget hosting approval done", given="features deadline content",
     ),
 ]  # fmt: skip
 

@@ -34,6 +34,16 @@ test("every step passes the automatic WCAG 2.2 AA check", async ({ page }) => {
   await page.getByRole("button", { name: "Find changes" }).click();
   await page.getByRole("button", { name: "Accept: Budget: $900" }).waitFor();
   await check(page, "Reply");
+  await page.getByRole("button", { name: "A later request" }).click();
+  await page.getByLabel("Your client's later message").fill("Please add online ordering, make it live by 10 March and keep the contact form.");
+  await page.getByRole("button", { name: "Compare with the brief" }).click();
+  await page.getByRole("button", { name: "Copy change request" }).waitFor();
+  await check(page, "Scope Guard");
+  await step("Paste");
+  await page.getByLabel("Your client's message").fill("Priya: We need a site\nMe: Which pages?\nPriya: Home and contact");
+  await page.getByRole("button", { name: "Check this message" }).click();
+  await page.getByRole("button", { name: "Check this conversation" }).waitFor();
+  await check(page, "Who is who");
 });
 
 test("the menu pages pass the automatic WCAG 2.2 AA check", async ({ page }) => {

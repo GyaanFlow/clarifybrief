@@ -28,6 +28,16 @@ ANSWERS = {
             pt("hosting", "Hosted on AWS", "hosted on AWS"),
         ],
     },
+    "chat": {
+        "known_language": True,
+        "points": [
+            pt("pages", "Menu page", "a menu page", "deliverable"),
+            pt("budget", "Budget: Rs 40,000", "Budget is Rs 40,000"),
+            pt("features", "Online ordering", "online ordering", "deliverable"),
+            pt("pages", "No blog", "No", "exclusion"),
+            pt("budget", "Budget: Rs 60,000", "Rs 60,000 is fine too"),
+        ],
+    },
     "nothing": {"known_language": True, "points": []},
 }
 PLANS = {
@@ -43,10 +53,20 @@ REPLY = {
 }
 
 
+SCOPE = {
+    "requests": [
+        {"target_id": None, "relation": "new", **pt("features", "Online ordering", "add online ordering", "deliverable")},
+        {"target_id": "p3", "relation": "same", **pt("deadline", "Live by 10 March", "live by 10 March")},
+        {"target_id": "p5", "relation": "same", **pt("features", "Contact form", "keep the contact form", "deliverable")},
+    ]
+}
+
+
 class Scripted(FakeAnthropic):
     async def create(self, **request):
         text, fields = request["messages"][0]["content"], request["output_config"]["format"]["schema"]["properties"]
-        self.answers = {"plan": None, "reply": REPLY, "extract": ANSWERS["bakery" if "bakery" in text else "nothing"]}
+        self.answers = {"plan": None, "reply": REPLY, "extract": ANSWERS["chat" if "<people>" in text else "bakery" if "bakery" in text else "nothing"],
+                        "scope": SCOPE}
         if "planned for 1 June" in text:
             old = pt("deadline", "Deadline: 1 June", "Our old site was planned for 1 June") | {"standing": "background"}
             self.answers["extract"] = {"known_language": True, "points": [*ANSWERS["bakery"]["points"], old]}

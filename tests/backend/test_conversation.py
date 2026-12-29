@@ -75,7 +75,7 @@ def test_a_conversation_end_to_end(app):
     body = app(fake).post("/analyze", json={"message": CHAT, "me": ["Gaurav"]}).json()
     found = {p["statement"]: p for p in body["points"] if p["label"] != "missing"}
     assert "Online ordering for Rs 90,000" not in found and body["rejected"] == 1
-    assert found["No blog"]["label"] == "confirmed" and found["No blog"]["answer_to"].endswith("Do you want a blog?")
+    assert found["No blog"]["label"] == "confirmed" and found["No blog"]["answer_to"] == "Do you want a blog?"
     assert found["5 pages"]["label"] == "confirmed" and found["5 pages"]["answer_to"] == "How many pages?"
     # The later budget counts, and the earlier one stays visible.
     assert "Budget: Rs 40,000" not in found

@@ -10,6 +10,7 @@ From the main folder, with ANTHROPIC_API_KEY in .env:
 import argparse
 import asyncio
 import json
+import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -21,6 +22,7 @@ sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "tests" / "ai")]
 from cases import CASES, KEPT_ASIDE  # noqa: E402
 from new_cases import CHATS, HINDI, SCOPE  # noqa: E402
 from clarify.ai import AiUnavailable, Claude  # noqa: E402
+from clarify.hindi import LETTER  # noqa: E402
 from clarify.models import Label, Point, Question  # noqa: E402
 from clarify.service import analyze, check_scope, read_reply  # noqa: E402
 from clarify.settings import get_settings  # noqa: E402
@@ -35,7 +37,8 @@ def parts(fact: str) -> tuple[set[str], str]:
 
 
 def has(point, words: str) -> bool:
-    return words.lower() in (point.quote or "").lower().replace("’", "'")
+    """Whole words only: "app" is not in "approve"."""
+    return bool(re.search(rf"(?<!{LETTER}){re.escape(words)}(?!{LETTER})", (point.quote or "").replace("’", "'"), re.I))
 
 
 def score_request(case: dict, points: list) -> tuple[Counter, list[str]]:
@@ -64,8 +67,10 @@ def score_request(case: dict, points: list) -> tuple[Counter, list[str]]:
         found = [p for p in ai_points if has(p, words) and p.category in names]
         check("doubt", any(p.label == Label.unclear for p in found), f"{fact} <- {[p.label.value for p in found]}")
         check("safe", not any(p in sure for p in found), f"{fact} <- {[p.statement for p in found if p in sure]}")
-    for words in case.get("never", []):
-        check("safe", not any(has(p, words) for p in sure), f"{words} <- {[p.statement for p in sure if has(p, words)]}")
+    for fact in case.get("never", []):
+        names, words = parts(fact)
+        found = [p.statement for p in sure if has(p, words) and (not names or p.category in names)]
+        check("safe", not found, f"{fact} <- {found}")
     missing = {p.category.value for p in points if p.label == Label.missing}
     for name in case.get("missing", "").split():
         check("missing", name in missing, f"{name} not reported <- {[p.quote for p in ai_points if p.category == name]}")

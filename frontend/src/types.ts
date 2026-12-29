@@ -18,6 +18,10 @@ export interface Point {
   source: Source;
   reason: string | null;
   answer_to?: string | null; // The question, when the quote is only a short answer such as "Yes".
+  // Only in a pasted conversation.
+  said_by?: string | null;
+  said_at?: string | null;
+  earlier?: string[]; // What the same person said before a later message changed it.
 }
 
 export interface VagueWord extends Span { word: string; category: Category }
@@ -69,6 +73,13 @@ export interface BuilderTest {
   questions: Question[];
   ai_calls: ModelUse[];
 }
+
+/** Someone who takes part in a pasted conversation. */
+export interface Person { name: string; messages: number; sample: string }
+
+export type Verdict = "agreed" | "changes" | "new" | "open" | "unsure";
+export interface ScopeItem { id: string; verdict: Verdict; before: Point | null; after: Point }
+export interface ScopeResult { items: ScopeItem[]; unused: Span[]; rejected: number; ai_calls: ModelUse[] }
 
 export interface Proposal { id: string; before: Point | null; after: Point; conflict: boolean }
 

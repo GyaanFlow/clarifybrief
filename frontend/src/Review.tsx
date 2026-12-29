@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import type { Draft } from "./draft";
 import { CATEGORY_NAME, type Point, type Span } from "./types";
-import { AiWork, Badge } from "./ui";
+import { AiWork, Badge, Quote } from "./ui";
 
 const LABELS = [["confirmed", "Confirmed", "bg-ok"], ["unclear", "Unclear", "bg-ask"], ["missing", "Missing", "bg-gap"]] as const;
 
@@ -67,7 +67,8 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
       <div className="mt-6 grid gap-x-8 gap-y-8 md:grid-cols-[5fr_6fr] lg:gap-x-12">
         <div className="min-w-0">
           <div className="card p-5 md:sticky md:top-20 lg:p-7">
-            <h2 className="text-xl font-bold">Client's message</h2>
+            <h2 className="text-xl font-bold">{draft.me ? "Conversation" : "Client's message"}</h2>
+            {draft.me && <p className="mt-1 text-sm text-soft">{draft.me.length ? `You are ${draft.me.join(", ")}. ` : ""}Only the client's words can be proof.</p>}
             <p className="mt-1 text-sm text-soft">Highlighted words are proof for a point. A wavy line means unclear. Select one to see why.</p>
             <p className="words -mx-1 mt-4 max-h-[60vh] overflow-auto px-1 text-xl leading-[1.75] break-words whitespace-pre-wrap">
               {parts.map((part, i) =>
@@ -128,8 +129,12 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
                   </span>
                   {p.quote && (
                     <span className="mt-1.5 block break-words">
-                      <span className="sr-only">Client's words: </span><span className="quote">“{p.quote}”</span>
+                      <span className="sr-only">Client's words: </span><Quote of={p} />
+                      {p.said_by && <span className="block text-sm text-soft">{p.said_by}{p.said_at && `, ${p.said_at}`}</span>}
                     </span>
+                  )}
+                  {(p.earlier ?? []).length > 0 && (
+                    <span className="mt-1 block text-sm break-words">Changed by a later message. Earlier: {p.earlier!.map((e) => `“${e}”`).join(", ")}</span>
                   )}
                   {selected === p.id && p.label === "confirmed" && p.source === "request" && (
                     <WhyConfirmed point={p} meaningChecked={analysis.meaning_checked} />

@@ -1,14 +1,16 @@
-import type { Analysis, BuilderTest, Category, Kind, Point, Proposal, Question, Span } from "./types";
+import type { Analysis, BuilderTest, Category, Kind, Point, Proposal, Question, ScopeItem, ScopeResult, Span } from "./types";
 import { CATEGORY_NAME } from "./types";
 
 export const STEPS = ["Paste", "Review", "Brief", "Questions", "Reply"] as const;
 export type Step = (typeof STEPS)[number];
 export const MAX = 5000;
+export const MAX_CONVERSATION = 12_000; // With the builder's side. The client's part still has the limit above.
 
 export interface Draft {
   step: Step;
   text: string;
   message: string; // The text that was analysed. `text` may have changed since.
+  me: string[] | null; // The names on the builder's side, when `message` is a conversation.
   analysis: Analysis | null;
   points: Point[];
   questions: Question[];
@@ -24,14 +26,20 @@ export interface Draft {
   proposals: Proposal[] | null;
   replyRejected: number;
   changes: Change[];
+  after: "reply" | "later"; // Which half of the last step is open.
+  later: string; // A later message from the client, for Scope Guard.
+  scope: ScopeResult | null;
+  decided: Record<string, "added" | "left">;
+  cost: string;
+  extraTime: string;
 }
 
 /** One accepted change from a client's reply. */
 export interface Change { category: Category; before: string | null; after: string; quote: string | null; answer_to?: string | null }
 
 export const EMPTY: Draft = {
-  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], rewritten: {}, dropped: [], showAll: false, showExtras: false, ticked: [],
-  builder: null, reply: "", proposals: null, replyRejected: 0, changes: [],
+  step: "Paste", text: "", message: "", me: null, analysis: null, points: [], questions: [], sent: [], unused: [], rewritten: {}, dropped: [], showAll: false, showExtras: false, ticked: [],
+  builder: null, reply: "", proposals: null, replyRejected: 0, changes: [], after: "reply", later: "", scope: null, decided: {}, cost: "", extraTime: "",
 };
 
 const KEY = "clarifybrief-draft-1";
@@ -232,4 +240,33 @@ export function questionsText(questions: Question[]): string {
     return `${i + 1}. ${q.text}${options ? `\n${options}` : ""}`;
   });
   return `Hi! Before I start, a few quick questions:\n\n${rows.join("\n\n")}\n\nThank you!`;
+}
+
+/** The client agreed to extra work, so it goes into the brief. Words that were not clear are kept as the visitor's own line. */
+export function addExtra({ verdict, after, before }: ScopeItem): Proposal {
+  const point: Point = after.label === "confirmed" ? after
+    : { ...after, label: "confirmed", source: "added_by_you", quote: null, spans: [], reason: null };
+  return { id: after.id, before: verdict === "new" ? null : before, after: point, conflict: false };
+}
+
+/** A polite answer to the client: what is included, what is extra, and what it means for the price and the date. */
+export function changeRequestText({ scope, decided, cost, extraTime }: Draft): string {
+  const items = (scope?.items ?? []).filter((i) => decided[i.id] !== "added");
+  const of = (...verdicts: ScopeItem["verdict"][]) => items.filter((i) => verdicts.includes(i.verdict));
+  const name = (i: ScopeItem) => `- ${i.after.statement}`;
+  const part = (title: string, rows: string[]) => (rows.length ? `${title}\n${rows.join("\n")}` : "");
+  const extra = of("new", "changes", "unsure").length;
+  return [
+    "Hi! Thanks for your message. I compared it with the brief that we agreed on.",
+    part("Already included:", of("agreed").map(name)),
+    part("New, not in our brief yet:", of("new").map(name)),
+    part("Different from our brief:", of("changes").map((i) => `${name(i)}${i.before ? ` (our brief says: ${i.before.statement})` : ""}`)),
+    part("Please tell me more, because this may be extra work:", of("unsure").map(name)),
+    part("Thanks, this settles an open point:", of("open").map(name)),
+    extra ? [
+      `Extra cost: ${cost.trim() || "to be confirmed"}`,
+      `Effect on the date: ${extraTime.trim() || "to be confirmed"}`,
+    ].join("\n") : "",
+    extra ? "Shall I go ahead with the extra work? I will start on it after you say yes." : "",
+  ].filter(Boolean).join("\n\n");
 }

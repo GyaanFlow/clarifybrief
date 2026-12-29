@@ -108,7 +108,14 @@ test("failures are honest and keep the text", async ({ page }) => {
   await box.fill("Hello there");
   await go.click();
   await expect(page.getByRole("alert")).toContainText("could not find a project request");
-  await box.fill("a".repeat(5001));
+  await box.fill("a".repeat(5001)); // Only a conversation may be longer than 5,000.
+  await go.click();
+  await expect(page.getByRole("alert")).toContainText("5,000");
+  await expect(box).toHaveValue(/^a{5001}$/);
+  // The browser itself notes the refused request (422). Nothing else may be in its log.
+  const { problems = [] } = page as Page & { problems?: string[] };
+  expect(problems.splice(0)).toEqual([expect.stringContaining("422")]);
+  await box.fill("a".repeat(12001));
   await expect(go).toBeDisabled();
 });
 

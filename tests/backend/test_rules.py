@@ -265,6 +265,8 @@ def test_a_fully_used_message_has_no_leftovers():
         ("We need 5-7 pages.", "pages", "5 pages", "5-7 pages"),
         ("Budget is between Rs 40,000 and Rs 60,000.", "budget", "Budget: Rs 40,000", "between Rs 40,000 and Rs 60,000"),
         ("Finish by 20 March or 5 April.", "deadline", "Deadline: 20 March", "by 20 March"),
+        ("Budget is between Rs 40,000 and Rs 60,000.", "budget", "Budget: between Rs 40,000 and Rs 60,000", "between Rs 40,000 and Rs 60,000"),
+        ("Budget 20 se 25 hazaar rupaye.", "budget", "Budget: 20 se 25 hazaar rupees", "20 se 25 hazaar rupaye"),
         ("Launch after 20 March.", "deadline", "Deadline: 20 March", "20 March"),
         ("Budget Rs 50000 is too much for us.", "budget", "Budget: Rs 50,000", "Budget Rs 50000"),
         ("We want a blog or a news page.", "pages", "Blog", "a blog"),
@@ -434,3 +436,20 @@ def test_two_hindi_budgets_are_a_conflict():
     points = [label(text, "budget", s, q) for s, q in [("Rs 2 lakh", "do lakh"), ("Rs 3 lakh", "teen lakh")]]
     mark_conflicts(points)
     assert all(p.label == Label.unclear and "different" in p.reason for p in points)
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "statement", "quote", "expected"),
+    [
+        ("Kal tak bata dena kitna lagega.", "budget", "Cost estimate by tomorrow", "Kal tak bata dena kitna lagega", "other"),
+        ("Please send me a quote.", "budget", "The client wants a quote", "send me a quote", "other"),
+        ("How much can I spend? 500 dollars.", "budget", "Budget: 500 dollars", "How much can I spend? 500 dollars", "budget"),
+        ("Yes 25 March 2027 is fine.", "start_date", "Deadline: 25 March 2027", "25 March 2027", "deadline"),
+        ("Start on 25 March 2027.", "start_date", "Start: 25 March 2027", "25 March 2027", "start_date"),
+    ],
+)
+def test_a_point_goes_under_the_subject_it_really_answers(message, category, statement, quote, expected):
+    point = label(message, category, statement, quote, "detail")
+    assert point.category == expected
+    if category == "budget" and expected == "other":
+        assert "budget" in {p.category for p in missing_points([point], message)}

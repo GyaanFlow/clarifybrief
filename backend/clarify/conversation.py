@@ -131,7 +131,8 @@ def sign(points: list[Point], conversation: Conversation, me: list[str], text: s
             question = " ".join(text[before.start : before.end].split())[-500:]
             asked[p.id] = question
             if len((p.quote or "").split()) <= 3:
-                p.answer_to = question
+                # Shown to the visitor, so only the question itself.
+                p.answer_to = next((s for s in reversed(re.split(r"(?<=[.!?])\s+", question)) if s.endswith("?")), question)
     return asked
 
 

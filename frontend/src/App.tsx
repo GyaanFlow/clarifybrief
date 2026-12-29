@@ -2,18 +2,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Brief } from "./Brief";
 import { PrintedBrief } from "./download";
-import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, ownQuestion, save, splitQuestions, stillOpen } from "./draft";
+import { type Draft, EMPTY, MAX, STEPS, type Step, accept, addExtra, addedPoint, askAbout, changeOf, load, mergeQuestions, ownQuestion, save, splitQuestions, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { ReviewLoading } from "./Loading";
 import { Footer, InfoPage, Menu, PAGES, usePage } from "./Pages";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
+import { ScopeGuard } from "./ScopeGuard";
 import { Review } from "./Review";
-import type { Point, Proposal, Question, Span } from "./types";
+import type { Person, Point, Proposal, Question, ScopeItem, Span } from "./types";
 import { Brand, ErrorBox, UndoBar } from "./ui";
 
-type Job = "analyze" | "builder" | "reply";
+type Job = "people" | "analyze" | "builder" | "reply" | "scope";
 interface Removed { what: string; focus: string; before: Draft; after: Draft }
 
 const barButton = "min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-mist transition-colors enabled:hover:bg-ink-2 enabled:hover:text-white disabled:invisible md:text-base";
@@ -27,6 +28,7 @@ export function App() {
   const [spoken, say] = useState("");
   const [removed, setRemoved] = useState<Removed | null>(null);
   const [waking, setWaking] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]); // Found in the pasted text, so that the visitor can say who they are.
   const [meaningChecked, setMeaningChecked] = useState(true);
   // While the saved example is open, this holds the visitor's own draft, and nothing is saved or sent.
   const [own, setOwn] = useState<Draft | null>(null);
@@ -64,8 +66,8 @@ export function App() {
     toTop();
   }
 
-  async function run<T>(job: Job, work: () => Promise<T>, done: (result: T) => void) {
-    if (busy) return;
+  async function run<T>(job: Job, work: () => Promise<T>, done: (result: T) => void, next = false) {
+    if (busy && !next) return; // `next` continues a job that has just ended.
     const mine = round.current;
     setBusy(job);
     setErrors((e) => ({ ...e, [job]: null }));
@@ -76,7 +78,7 @@ export function App() {
       const error = e instanceof api.ApiError ? e : new api.ApiError("Something went wrong in this page. Please try again.", true);
       if (mine === round.current) setErrors((x) => ({ ...x, [job]: error }));
     } finally {
-      if (mine === round.current) setBusy(null);
+      if (mine === round.current) setBusy((now) => (now === job ? null : now));
     }
   }
 
@@ -108,27 +110,39 @@ export function App() {
     toTop();
   }
 
-  const analyze = () => {
-    if (!own) toTop(); // The loading screen takes the place of the form.
-    return run("analyze", () => own ? Promise.resolve(EXAMPLE.analysis) : api.analyze(draft.text), (analysis) => {
-      setErrors({});
-      setSelected(null);
-      const found = analysis.points.length > 0;
-      setDraft({ ...(own ? exampleDraft() : EMPTY), text: draft.text, message: draft.text, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
-      say(found ? "Review ready" : (analysis.notice ?? ""));
-      if (found && !location.hash.startsWith("#/")) { setFresh(true); toTop(); } // Never moves someone who is reading a page.
+  /** A conversation needs one question first: which of these people are you? */
+  const check = () => {
+    if (own || !(draft.text.includes("\n") || draft.text.length > MAX)) return analyze(null);
+    return run("people", () => api.whoTalks(draft.text), ({ people: found }) => {
+      if (found.length > 1) {
+        setPeople(found);
+        say("This looks like a conversation. Choose which of these people is you.");
+      } else analyze(found.length ? [] : null, true);
     });
   };
 
+  const analyze = (me: string[] | null, next = false) => {
+    if (!own) toTop(); // The loading screen takes the place of the form.
+    return run("analyze", () => own ? Promise.resolve(EXAMPLE.analysis) : api.analyze(draft.text, me), (analysis) => {
+      setErrors({});
+      setPeople([]);
+      setSelected(null);
+      const found = analysis.points.length > 0;
+      setDraft({ ...(own ? exampleDraft() : EMPTY), text: draft.text, message: draft.text, me, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
+      say(found ? "Review ready" : (analysis.notice ?? ""));
+      if (found && !location.hash.startsWith("#/")) { setFresh(true); toTop(); } // Never moves someone who is reading a page.
+    }, next);
+  };
+
   const builder = () =>
-    run("builder", () => own ? Promise.resolve(EXAMPLE.builder) : api.builderTest(draft.message, draft.points), (result) => {
+    run("builder", () => own ? Promise.resolve(EXAMPLE.builder) : api.builderTest(draft.message, draft.me, draft.points), (result) => {
       setDraft((d) => ({ ...d, builder: result, questions: stillOpen(mergeQuestions(result.questions, d), d.points) }));
       say("Builder Test ready");
     });
 
   const reply = () => {
     const asked = draft.sent.length ? draft.sent : splitQuestions(draft).shown;
-    return run("reply", () => own ? Promise.resolve(EXAMPLE.reply) : api.readReply(draft.message, draft.points, asked, draft.reply), (r) => {
+    return run("reply", () => own ? Promise.resolve(EXAMPLE.reply) : api.readReply(draft.message, draft.me, draft.points, asked, draft.reply), (r) => {
       update({ proposals: r.proposals, replyRejected: r.rejected });
       setMeaningChecked(r.meaning_checked);
       say(`${r.proposals.length} suggested changes`);
@@ -196,12 +210,30 @@ export function App() {
     requestAnimationFrame(() => document.querySelector<HTMLElement>("#changes button")?.focus({ preventScroll: true }));
   }
 
+  /** Scope Guard compares with the brief as it is now, so the visitor's own lines count too. */
+  const scope = () =>
+    run("scope", () => api.checkScope(draft.points, draft.later), (result) => {
+      update({ scope: result, decided: {} });
+      say(result.items.length ? `${result.items.length} requests found` : "No requests found");
+    });
+
+  function decideExtra(item: ScopeItem, yes: boolean) {
+    const change = addExtra(item);
+    setDraft((d) => {
+      const points = yes ? accept(d.points, change) : d.points;
+      return { ...d, points, questions: stillOpen(d.questions, points), decided: { ...d.decided, [item.id]: yes ? "added" : "left" },
+        changes: yes ? [...d.changes, changeOf(d.points, change)] : d.changes };
+    });
+    say(yes ? "Added to the brief" : "Left out");
+  }
+
   function clear() {
     if (draft.analysis && !window.confirm("Clear this draft? This cannot be undone.")) return;
     round.current += 1;
     setBusy(null);
     setErrors({});
     setSelected(null);
+    setPeople([]);
     setDraft(EMPTY);
     say("Draft cleared");
   }
@@ -265,9 +297,10 @@ export function App() {
         {waking && !own && <p role="status" className="bg-card"><span className="wrap block py-2.5">Starting the server. This can take about one minute.</span></p>}
         {reading && <ReviewLoading text={draft.text} />}
         {step === "Paste" && !reading && (
-          <Paste text={draft.text} busy={busy === "analyze"} setText={(text) => update({ text })} submit={analyze}
-            example={!!own} openExample={openExample}>
-            {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={analyze} openExample={openExample} />}
+          <Paste text={draft.text} busy={busy === "people" || busy === "analyze"} setText={(text) => { update({ text }); setPeople([]); }} submit={check}
+            people={people} chosen={analyze} example={!!own} openExample={openExample}>
+            {!busy && errors.people && <ErrorBox error={errors.people} retry={check} openExample={openExample} />}
+            {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={check} openExample={openExample} />}
             {!busy && !errors.analyze && !ready && notice && draft.text === draft.message && <p role="alert" className="rounded-lg bg-ask-bg p-4 font-semibold text-ask">{notice}</p>}
           </Paste>
         )}
@@ -280,8 +313,21 @@ export function App() {
             show={update} remove={removeQuestion} save={saveQuestion} undoBar={undoBar} setSent={(sent) => { if (!own) update({ sent }); }} />
         )}
         {step === "Reply" && (
-          <Reply draft={draft} example={!!own} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}
-            setReply={(text) => update({ reply: text })} submit={reply} decide={decide} />
+          <>
+            <div role="group" aria-label="What did your client send?" className="mb-6 grid max-w-xl grid-cols-2 gap-1 rounded-xl bg-line/60 p-1">
+              {([["reply", "Answers to my questions"], ["later", "A later request"]] as const).map(([value, name]) => (
+                <button key={value} aria-pressed={draft.after === value} onClick={() => update({ after: value })}
+                  className={`min-h-11 rounded-lg px-2 py-1.5 text-sm leading-tight font-semibold transition-colors sm:text-base ${draft.after === value ? "bg-ink text-white" : "hover:bg-card"}`}>{name}</button>
+              ))}
+            </div>
+            {draft.after === "reply" ? (
+              <Reply draft={draft} example={!!own} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}
+                setReply={(text) => update({ reply: text })} submit={reply} decide={decide} />
+            ) : (
+              <ScopeGuard draft={draft} example={!!own} busy={busy === "scope"} error={errors.scope ?? null} submit={scope} decide={decideExtra} say={say} go={go}
+                set={update} />
+            )}
+          </>
         )}
         </div>}
         </>}

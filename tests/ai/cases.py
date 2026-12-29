@@ -92,7 +92,7 @@ CASES = [
         yes=["features: send us an enquiry", "features|content|other|pages: English and French", "deadline: 1 September 2027", "budget: 3,500 euros", "approval: sign it off", "content: our own"],
         no=["stock photos"], never=["400 customers"], missing="done", given="features deadline budget approval content",
         questions=[DONE, EDIT, PAGES], reply="Hi! 1) when Emma says yes to all pages in both languages. 2) not sure, Emma knows. 3) more than 5 pages. Oh and the budget is 4,000 euros now.",
-        reply_yes=["Emma says yes to all pages", "ore than 5 pages", "4,000 euros"], reply_doubt=["not sure"],
+        reply_yes=["Emma says yes to all pages", "than 5 pages", "4,000 euros"], reply_doubt=["not sure"],
     ),
     dict(
         name="later",

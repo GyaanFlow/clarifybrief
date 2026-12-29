@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { MAX } from "./draft";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { MAX, MAX_CONVERSATION } from "./draft";
+import type { Person } from "./types";
 import { Badge } from "./ui";
 
 const SAMPLES = [
@@ -27,13 +28,15 @@ interface Props {
   busy: boolean;
   setText: (t: string) => void;
   submit: () => void;
+  people: Person[];
+  chosen: (me: string[] | null) => void;
   example: boolean;
   openExample: () => void;
   children: ReactNode; // What went wrong.
 }
 
-export function Paste({ text, busy, setText, submit, example, openExample, children }: Props) {
-  const over = text.length > MAX;
+export function Paste({ text, busy, setText, submit, people, chosen, example, openExample, children }: Props) {
+  const over = text.length > MAX_CONVERSATION;
   return (
     <section aria-labelledby="paste-title" className="on-ink flex-1 bg-ink text-white">
       <div className="wrap grid gap-x-12 gap-y-8 pt-8 pb-12 sm:pt-12 lg:grid-cols-[1fr_1.1fr] lg:grid-rows-[auto_1fr] lg:pt-16 xl:gap-x-20">
@@ -51,14 +54,16 @@ export function Paste({ text, busy, setText, submit, example, openExample, child
             <label htmlFor="message" className="block text-lg font-semibold">Your client's message</label>
             <textarea
               id="message" className="field words mt-2 h-48 resize-y text-lg leading-relaxed sm:h-56" value={text} disabled={busy} readOnly={example}
-              placeholder="Paste one email or chat message here" aria-describedby="message-help"
+              placeholder="Paste one message here, or a whole chat" aria-describedby="message-help"
               onChange={(e) => setText(e.target.value)}
             />
             <p id="message-help" className={`mt-1 text-sm ${over ? "font-semibold text-gap" : "text-soft"}`}>
-              {text.length.toLocaleString()} of {MAX.toLocaleString()} characters
+              {text.length.toLocaleString()} of {(text.length > MAX ? MAX_CONVERSATION : MAX).toLocaleString()} characters
+              {text.length > MAX && !over && " for a conversation"}
               {over && ". Please shorten the message."}
             </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {people.length > 0 && !example && <WhoIsWho key={people.map((p) => p.name).join()} people={people} busy={busy} chosen={chosen} />}
+            <div className={people.length > 0 && !example ? "hidden" : "mt-3 grid gap-3 sm:grid-cols-2"}>
               <button className="btn-main min-h-12 text-lg" disabled={busy || over || !text.trim()} onClick={submit}>Check this message</button>
               {!example && <button className="btn-plain min-h-12" onClick={openExample}>See a finished example</button>}
             </div>
@@ -82,6 +87,37 @@ export function Paste({ text, busy, setText, submit, example, openExample, child
         <Specimen />
       </div>
     </section>
+  );
+}
+
+/** The builder's own words must never become the client's, so only the visitor can say who is who. */
+function WhoIsWho({ people, busy, chosen }: { people: Person[]; busy: boolean; chosen: (me: string[] | null) => void }) {
+  const [me, setMe] = useState<string[]>(people.filter((p) => /^(me|you|i)$/i.test(p.name)).map((p) => p.name));
+  const box = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => { box.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: "nearest" }); }, []);
+  return (
+    <fieldset ref={box} tabIndex={-1} disabled={busy} className="rise mt-3 rounded-xl bg-paper p-4 outline-none">
+      <legend className="sr-only">Which of these people is you or your team?</legend>
+      <p aria-hidden="true" className="text-lg leading-snug font-semibold">This looks like a conversation. Which of these is you or your team?</p>
+      <p className="mt-1 text-sm text-soft">Everyone else counts as the client. Your own words are never used as proof.</p>
+      <div className="mt-3 grid gap-2">
+        {people.map((p) => (
+          <label key={p.name} className="flex min-h-11 items-center gap-3 rounded-lg bg-card px-3 py-2">
+            <input type="checkbox" className="size-6 shrink-0 accent-ink" checked={me.includes(p.name)}
+              onChange={(e) => setMe(e.target.checked ? [...me, p.name] : me.filter((x) => x !== p.name))} />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold break-words">{p.name}</span>
+              <span className="block truncate text-sm text-soft">{p.messages} {p.messages === 1 ? "message" : "messages"}: {p.sample}</span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-soft">{me.includes(p.name) ? "You" : "Client"}</span>
+          </label>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <button type="button" className="btn-main" disabled={me.length === people.length} onClick={() => chosen(me)}>Check this conversation</button>
+        <button type="button" className="btn-text" onClick={() => chosen(null)}>It is one message</button>
+      </div>
+    </fieldset>
   );
 }
 
