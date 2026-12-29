@@ -1,6 +1,7 @@
 """Data shapes shared by the website, the rules and the AI calls."""
 
 from enum import StrEnum
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -117,6 +118,10 @@ class Point(BaseModel):
     source: Source = Source.request
     reason: str | None = Field(default=None, max_length=500)
     answer_to: str | None = Field(default=None, max_length=600)  # The question, when the quote is only a short answer.
+    # Only for a pasted conversation.
+    said_by: str | None = Field(default=None, max_length=60)
+    said_at: str | None = Field(default=None, max_length=40)
+    earlier: list[str] = Field(default_factory=list, max_length=5)  # What the same person said before changing their mind.
 
 
 class VagueWord(BaseModel):
@@ -145,9 +150,28 @@ class ModelUse(BaseModel):
     result: str  # "used", or why the next model was tried.
 
 
+class Person(BaseModel):
+    name: str
+    messages: int
+    sample: str
+
+
+class ConversationRequest(BaseModel):
+    message: str = Field(max_length=100_000)
+
+
+class ConversationResponse(BaseModel):
+    people: list[Person]  # Empty when the text is one message.
+
+
+# The names on the builder's side of a pasted conversation. None means that the text is one message from the client.
+Me = Annotated[list[Annotated[str, Field(max_length=60)]] | None, Field(max_length=50)]
+
+
 class AnalyzeRequest(BaseModel):
     # Length is checked in the route, so the visitor gets a friendly message.
     message: str = Field(max_length=100_000)
+    me: Me = None
 
 
 class AnalyzeResponse(BaseModel):
@@ -165,6 +189,7 @@ class AnalyzeResponse(BaseModel):
 
 class BuilderRequest(BaseModel):
     message: str = Field(max_length=100_000)
+    me: Me = None
     points: list[Point] = Field(max_length=150)
 
 
@@ -193,6 +218,7 @@ class BuilderResponse(BaseModel):
 
 class ReplyRequest(BaseModel):
     message: str = Field(max_length=100_000)
+    me: Me = None
     reply: str = Field(max_length=100_000)
     points: list[Point] = Field(max_length=150)
     questions: list[Question] = Field(default_factory=list, max_length=60)

@@ -13,10 +13,11 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import service
+from . import conversation, service
 from .ai import AiUnavailable, Claude
 from .models import (
-    MAX_MESSAGE, AnalyzeRequest, AnalyzeResponse, BuilderRequest, BuilderResponse, ErrorBody, ErrorResponse,
+    MAX_MESSAGE, AnalyzeRequest, AnalyzeResponse, BuilderRequest, BuilderResponse, ConversationRequest,
+    ConversationResponse, ErrorBody, ErrorResponse,
     ReplyRequest, ReplyResponse, VagueWord,
 )  # fmt: skip
 from .settings import Settings, get_settings
@@ -64,6 +65,24 @@ def _text(value: str, what: str) -> str:
         raise BadInput("empty", f"Paste {what} first.")
     if len(value) > MAX_MESSAGE:
         raise BadInput("too_long", f"This is {len(value):,} characters. The limit is {MAX_MESSAGE:,}.")
+    return value
+
+
+def _project(value: str, me: list[str] | None) -> str:
+    """The first message, or a whole conversation. The client's own part has the same limit in both."""
+    if me is None:
+        if len(value) > MAX_MESSAGE:
+            raise BadInput("too_long", f"One message can have {MAX_MESSAGE:,} characters, and this has {len(value):,}. "
+                           f"A chat with names can have {conversation.MAX_CONVERSATION:,}.")  # fmt: skip
+        return _text(value, "your client's message")
+    if len(value) > conversation.MAX_CONVERSATION:
+        raise BadInput("too_long", f"A conversation can have {conversation.MAX_CONVERSATION:,} characters, and this has {len(value):,}.")
+    said = service.clients_words(value, me)
+    if not said.strip():
+        raise BadInput("no_client", "Nobody is left on the client's side. Choose only yourself and your team.")
+    if len(said) > MAX_MESSAGE:
+        raise BadInput("too_long", f"The client's part has {len(said):,} characters. The limit is {MAX_MESSAGE:,}. "
+                       "Paste only the part about this project.")  # fmt: skip
     return value
 
 
@@ -130,20 +149,26 @@ def create_app(settings: Settings | None = None, claude: Claude | None = None) -
     async def health():
         return {"status": "ok", "ai_ready": claude.ready, "version": settings.commit[:7] or "local"}
 
+    @app.post("/conversation")
+    async def people(body: ConversationRequest) -> ConversationResponse:
+        """Who takes part in a pasted chat. Uses no AI."""
+        talk = conversation.read(body.message[: conversation.MAX_CONVERSATION])
+        return ConversationResponse(people=talk.people(body.message) if talk else [])
+
     @app.post("/analyze")
     async def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:
-        message = _text(body.message, "your client's message")
+        message = _project(body.message, body.me)
         # Our own word list works without the AI, so an error can still show these.
         request.state.vague = find_vague(message)
-        return await service.analyze(claude, message)
+        return await service.analyze(claude, message, body.me)
 
     @app.post("/builder-test")
     async def builder_test(body: BuilderRequest) -> BuilderResponse:
-        return await service.builder_test(claude, _text(body.message, "your client's message"), body.points)
+        return await service.builder_test(claude, service.clients_words(_project(body.message, body.me), body.me), body.points)
 
     @app.post("/reply")
     async def reply(body: ReplyRequest) -> ReplyResponse:
-        message = _text(body.message, "your client's message")
+        message = service.clients_words(_project(body.message, body.me), body.me)
         answer = _text(body.reply, "your client's reply")
         return await service.read_reply(claude, message, body.points, body.questions, answer)
 

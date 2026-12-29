@@ -2,7 +2,7 @@
 
 import asyncio
 
-from . import quality, rules
+from . import conversation, quality, rules
 from .ai import AiUnavailable, Claude
 from .builder import SIZES, compare
 from .models import (
@@ -16,7 +16,8 @@ NOT_SUPPORTED = "A second check found that the client's words do not fully prove
 
 
 async def _check_meaning(
-    claude: Claude, text: str, points: list[Point], trace: list[ModelUse], asked: dict[str, str] | None = None
+    claude: Claude, text: str, points: list[Point], trace: list[ModelUse], asked: dict[str, str] | None = None,
+    view: str | None = None,
 ) -> bool:
     """Can only lower a label. If the check itself fails, labels stay and the visitor is told."""
     confirmed = [p for p in points if p.label == Label.confirmed]
@@ -27,7 +28,7 @@ async def _check_meaning(
     pairs = [{"id": p.id, "point": p.statement, "quote": mask_contacts(p.quote or "")} for p in confirmed]
     for pair in pairs:
         point = next(p for p in confirmed if p.id == pair["id"])
-        pair["sentence"] = mask_contacts(sentence_around(text, point.spans[0]))
+        pair["sentence"] = mask_contacts(sentence_around(view or text, point.spans[0]))
         if asked and pair["id"] in asked:
             pair["question"] = asked[pair["id"]]
     try:
@@ -47,13 +48,24 @@ async def _check_meaning(
     return all(p.id in verdicts for p in confirmed)
 
 
-async def analyze(claude: Claude, message: str) -> AnalyzeResponse:
+def clients_words(message: str, me: list[str] | None) -> str:
+    """Without the builder's side of a conversation, so that no later step can take it for the client's."""
+    talk = conversation.read(message) if me is not None else None
+    return conversation.client_text(message, talk.client(me)) if talk else message
+
+
+async def analyze(claude: Claude, message: str, me: list[str] | None = None) -> AnalyzeResponse:
     masked = mask_contacts(message)
+    talk = conversation.read(message) if me is not None else None
+    # Every check below reads `view`. For a conversation it holds only the client's words, each in its own place.
+    view = conversation.client_view(masked, talk.client(me)) if talk else masked
     trace: list[ModelUse] = []
-    extraction = await claude.extract(masked, trace, lambda a: quality.point_problems(masked, a.points))
-    checked = rules.check_points(masked, extraction.points, original=message)
+    extraction = await claude.extract(
+        masked, trace, lambda a: quality.point_problems(view, a.points), conversation.describe(talk, me) if talk else ""
+    )
+    checked = rules.check_points(view, extraction.points, original=message)
     points = checked.points
-    vague = find_vague(message)
+    vague = find_vague(view)
     if not points:
         return AnalyzeResponse(
             points=[], vague_words=vague, questions=[], quotes_found=0, rejected=checked.rejected, meaning_checked=False,
@@ -61,13 +73,16 @@ async def analyze(claude: Claude, message: str) -> AnalyzeResponse:
             notice="We could not find a project request here. Paste the message in which your client asks for work.",
         )  # fmt: skip
 
-    meaning_checked = await _check_meaning(claude, message, points, trace)
-    rules.mark_conflicts(points)
+    asked = conversation.sign(points, talk, me, message) if talk else {}
+    meaning_checked = await _check_meaning(claude, message, points, trace, {i: mask_contacts(q) for i, q in asked.items()}, view)
     quotes_found = len(points)
+    if talk:
+        conversation.settle_by_time(points, talk, me)
+    rules.mark_conflicts(points)
     rules.add_uncovered_vague_words(points, vague, checked.background)
-    unused = [*rules.unused_parts(masked, points, checked.background), *checked.background]
+    unused = [*rules.unused_parts(view, points, checked.background), *checked.background]
     unused.sort(key=lambda s: s.start)
-    points += rules.missing_points(points, message)
+    points += rules.missing_points(points, view)
     notice = None
     if not extraction.known_language:
         notice = "ClarifyBrief reads English, Hindi and Hinglish. This message looks like another language, so check every point."

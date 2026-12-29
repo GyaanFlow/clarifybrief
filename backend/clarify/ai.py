@@ -192,9 +192,14 @@ class Claude:
 
     # ---- The four jobs ----
 
-    async def extract(self, message: str, trace: list[ModelUse], problems: Callable[[AiExtraction], list[str]]) -> AiExtraction:
+    async def extract(
+        self, message: str, trace: list[ModelUse], problems: Callable[[AiExtraction], list[str]], people: str = ""
+    ) -> AiExtraction:
         content = prompts.wrap("client_message", message)
-        return await self.climb("Find points", trace, prompts.EXTRACT, content, AiExtraction, "medium", problems)
+        system = prompts.EXTRACT
+        if people:
+            content, system = prompts.wrap("people", people) + content, system + prompts.CONVERSATION
+        return await self.climb("Find points", trace, system, content, AiExtraction, "medium", problems)
 
     async def supports(
         self, pairs: list[dict], text: str, trace: list[ModelUse], start: int = 0

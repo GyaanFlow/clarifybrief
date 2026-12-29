@@ -47,10 +47,18 @@ Report only what is written. If the client did not mention something, leave it o
 not guess. If the client says two different things about one subject, list both. If the text is not about work the \
 client wants done, return no points. Set known_language to false if a large part of the text is in a language other than English, Hindi or Hinglish."""
 
+CONVERSATION = """
+
+This time client_message is a conversation, and people says who is who. Report only what the client wants. Every quote \
+must come from one message of the client, without the name or the time before it. The builder's messages are never proof: \
+use them only to understand an answer. If the builder asks "How many pages?" and the client answers "5", the quote is "5" \
+and the statement is "5 pages". If the builder offers something and the client does not answer, leave it out. If the \
+client changes a value in a later message, report both, each with its own quote."""
+
 SUPPORTS = """For each item, decide whether the quote proves the point.
 
 "sentence" is the client's sentence that the quote comes from. Use it only to understand the quote. When the client \
-was answering a question, "question" is given.
+was answering someone, "question" holds the words that came before the answer.
 
 supported is true only if a careful reader would agree that the client's quoted words, read in their sentence, say this. It is false if the point adds, changes or assumes anything. Example: \
 "Customers can order online" is not supported by "a menu page". Rewording and translating are fine: "we need it by 20 March" does \
