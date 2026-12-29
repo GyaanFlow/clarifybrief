@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Brief } from "./Brief";
+import { PrintedBrief } from "./download";
 import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, load, mergeQuestions, save, stillOpen } from "./draft";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
@@ -149,7 +150,9 @@ export function App() {
   const notice = draft.analysis?.notice;
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 sm:px-6">
+    <>
+    {step === "Brief" && <PrintedBrief draft={draft} />}
+    <div className={`mx-auto flex min-h-screen max-w-6xl flex-col px-4 sm:px-6 ${step === "Brief" ? "print:hidden" : ""}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:p-3">Skip to content</a>
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line py-3">
         <p className="font-serif text-xl font-bold">Clarify<span className="bg-marker px-0.5">Brief</span></p>
@@ -197,5 +200,6 @@ export function App() {
         The AI suggests. Our code checks every quote. You decide what to send. Made for the CodeOfDuty Hackathon.
       </footer>
     </div>
+    </>
   );
 }

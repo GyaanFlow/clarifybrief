@@ -93,7 +93,7 @@ The [`Dockerfile`](Dockerfile) builds one service that serves both the website a
 
 | Part | Tools |
 | --- | --- |
-| Website | React, TypeScript, Vite, Tailwind CSS |
+| Website | React, TypeScript, Vite, Tailwind CSS, and docx for the Word file |
 | Backend | Python, FastAPI, Pydantic, Uvicorn |
 | AI | Claude API and the Anthropic Python library |
 | Tests | pytest, Playwright, GitHub Actions |

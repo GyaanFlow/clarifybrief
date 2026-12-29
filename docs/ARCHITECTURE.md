@@ -20,6 +20,7 @@ flowchart LR
 | `frontend/src/App.tsx` | Holds the draft and moves between the five steps |
 | `frontend/src/Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
 | `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
+| `frontend/src/download.tsx` | The printed brief and the Word file |
 | `frontend/src/draft.ts` | Saves the draft in the browser |
 | `backend/clarify/main.py` | Routes, limits, security headers and error messages |
 | `backend/clarify/service.py` | The three jobs: analyse, Builder Test and read a reply |

@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { downloadWord } from "./download";
 import { type Draft, addedPoint, briefText, checklistText, edited, sections } from "./draft";
 import { CATEGORY_NAME, type Kind, type Point } from "./types";
 import { Badge, CopyButton } from "./ui";
@@ -14,7 +15,18 @@ interface Props {
 
 export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Props) {
   const { points, ticked } = draft;
+  const [word, setWord] = useState<"" | "busy" | "failed">("");
   const s = sections(points);
+  async function saveWord() {
+    setWord("busy");
+    try {
+      await downloadWord(draft);
+      setWord("");
+      say("Word file downloaded");
+    } catch {
+      setWord("failed");
+    }
+  }
   const change = (p: Point, statement: string) => setPoints(points.map((x) => (x.id === p.id ? edited(p, statement) : x)));
   const add = (kind: Kind) => (statement: string) => setPoints([...points, addedPoint(statement, kind)]);
   const row = (p: Point) => <Row key={p.id} point={p} change={change} remove={remove} />;
@@ -28,7 +40,10 @@ export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Pro
       <div className="mt-4 flex flex-wrap gap-3">
         <CopyButton text={briefText(points)} say={say}>Copy brief</CopyButton>
         <CopyButton text={checklistText(points, ticked)} say={say}>Copy checklist</CopyButton>
+        <button className="btn-plain" onClick={() => window.print()}>Print or save as PDF</button>
+        <button className="btn-plain" onClick={saveWord} disabled={word === "busy"}>{word === "busy" ? "Making the file…" : "Download Word file"}</button>
       </div>
+      {word === "failed" && <p role="alert" className="mt-2 font-semibold text-gap">The Word file could not be made. Try again, or copy the brief instead.</p>}
 
       {undoBar}
       <Group title="Goal" empty="The goal is to be confirmed.">{s.goal.map(row)}</Group>

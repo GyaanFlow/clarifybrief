@@ -39,7 +39,7 @@ test("paste, review, edit and copy", async ({ page }) => {
   await step(page, "Brief");
   await page.getByRole("button", { name: "Edit: Menu page" }).click();
   await page.getByRole("textbox", { name: "Edit: Menu page" }).fill("Menu page with prices");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Menu page with prices" })).toContainText("Added by you");
   await page.getByRole("checkbox", { name: "Done: Contact form" }).check();
   await shot(page, "3-brief");
@@ -77,8 +77,8 @@ test("questions, Builder Test and Reply Loop", async ({ page }) => {
   await page.getByRole("button", { name: "Accept: Budget: $900" }).click();
   await page.getByRole("button", { name: "Reject: Deadline: 5 April" }).click();
   await page.getByRole("button", { name: "Open the brief" }).click();
-  await expect(page.getByText("Budget: $900")).toBeVisible();
-  await expect(page.getByText("Deadline: by 20 March")).toBeVisible();
+  await expect(page.getByText("Budget: $900", { exact: true })).toBeVisible();
+  await expect(page.getByText("Deadline: by 20 March", { exact: true })).toBeVisible();
   await step(page, "Questions");
   await expect(page.getByText("What budget range")).toHaveCount(0);
 });
