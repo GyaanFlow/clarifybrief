@@ -56,7 +56,34 @@ python scripts/measure_ai.py
 
 Use `--kept-aside` only for a final check. If you tune on those requests, write new ones.
 
+## 🧪 Hindi, conversations and Scope Guard
+
+`tests/ai/new_cases.py` holds 15 messages in Hindi or Hinglish, 7 conversations and 8 later requests, all invented. We measured them with the 30 English messages on 29 December 2026, after the three features were built.
+
+| Kept aside | Messages | Clear facts Confirmed | Never wrongly Confirmed | Doubts Unclear | Missing right |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| English | 10 | 115 of 117 | 39 of 42 | 15 of 15 | 171 of 171 |
+| Hindi and Hinglish | 4 | 41 of 42 | 25 of 27 | 15 of 15 | 82 of 84 |
+| Conversations | 3 | 33 of 33 | 18 of 18 | 3 of 3 | 63 of 63 |
+
+| Scope Guard | Messages | Accepted verdicts | Extra work never called agreed |
+| --- | :---: | :---: | :---: |
+| Tuning set | 5 | 35 of 36 | 27 of 27 |
+| Kept aside | 3 | 24 of 27 | 18 of 18 |
+
+These numbers are from commit `5313d4c`. No request failed, and the slowest took 15.3 seconds.
+
+**What changed afterwards.** The Hindi run showed that a question about our price was read as the client's budget, and a chat showed that a replaced budget could stay beside the new one. We fixed both and ran the conversations again, with one new Hindi message, at commit `baa3b56`: nothing on our list was wrongly Confirmed. "Travel" then moved to the tuning set, so its result above is from before the fix. English and Scope Guard were not measured again: their prompts did not change, and the new rules match only one sentence in the English messages. After that run, one more rule was added, so that "tell me the price by Monday" is not a deadline. It has tests, but was not measured with the real AI.
+
+**Compare only like with like.** Before this run we corrected the scoring: it now compares whole words, because "app" was found inside "approve", and a true fact such as the date of an event counts as wrong only when it is used as the deadline, start or budget. The first Hindi run showed 27 of 33 with the old scoring. With that old scoring, the later tuning run would be 50 of 57 instead of 57 of 57.
+
+The sets are very small, so 100% does not mean free of errors.
+
 ## 🐞 Known mistakes
+
+- In a chat where two clients disagreed about online payment, "Guests pay at the desk" was Confirmed in 1 of 11 runs. The disagreement itself was still shown. Our scoring does not look for this, so a person found it.
+- "Dr Mehta will approve the design" in a chat was sometimes Unclear, although it is clear.
+- Scope Guard gave no line for "menu page toh hai na?", a question about something that is already in the brief.
 
 - "Perhaps Android later" was sometimes read as background. It then appears under "Not used yet", not as Unclear.
 - A budget such as "Not more than £650" was sometimes put under another subject, so budget was reported as missing.

@@ -225,6 +225,7 @@ _FINISH = re.compile(r"\b(?:launch\w*|(?:go|goes|going) live|live (?:on|by|befor
 _CALLED_DEADLINE = re.compile(r"^\W*(?:new |final )?deadline\b", re.I)
 # "Tell me what it will cost" asks for our price. It does not say what the client can spend.
 _ASKS_PRICE = re.compile(rf"\b(?:how much|quot(?:e|ation)|estimate|kitn[aei])\b|{hindi.script('कितना|कितने|कितनी')}", re.I)
+_TELL_US = re.compile(rf"\b(?:let (?:me|us) know|tell (?:me|us)|send (?:me|us)|bata\w*)\b|{hindi.script('बता|बताना|बताइए|बताओ')}", re.I)
 _CAN_SPEND = re.compile(r"\b(?:budget|spend|afford|bajat|kharch kar\w*)\b|बजट|खर्च कर", re.I)
 _START = re.compile(r"\b(?:start|begin|kick ?off|commence)\w*\b", re.I)
 # "People should book classes" is something to build, even if the AI files it under who the visitors are.
@@ -287,6 +288,10 @@ def check_points(
                 ai_point = ai_point.model_copy(update={"category": category})
         asked = sentence_around(text, spans[0]) if category == Category.budget else ""
         if _ASKS_PRICE.search(asked) and not (numbers_in(quote) or _CAN_SPEND.search(asked) or find_vague(quote)):
+            category = Category.other
+            ai_point = ai_point.model_copy(update={"category": category})
+        # "Tell me the price by Monday" is a date for our answer, not for the work.
+        if category in (Category.deadline, Category.start_date) and _TELL_US.search(quote) and _ASKS_PRICE.search(sentence_around(text, spans[0])):
             category = Category.other
             ai_point = ai_point.model_copy(update={"category": category})
         # A quote that is only a vague word belongs to that word's subject, whatever the AI says.

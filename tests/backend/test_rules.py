@@ -444,6 +444,8 @@ def test_two_hindi_budgets_are_a_conflict():
         ("Kal tak bata dena kitna lagega.", "budget", "Cost estimate by tomorrow", "Kal tak bata dena kitna lagega", "other"),
         ("Kitna kharcha aayega, Monday ko bata dena.", "budget", "Price by Monday", "Monday ko bata dena", "other"),
         ("5 February 2027 se pehle live ho jaye.", "start_date", "Live before 5 February 2027", "5 February 2027 se pehle live ho jaye", "deadline"),
+        ("Kitna kharcha aayega, Monday ko bata dena.", "deadline", "Tell the cost by Monday", "Monday ko bata dena", "other"),
+        ("How much is it if you finish by 20 March?", "deadline", "Deadline: 20 March", "finish by 20 March", "deadline"),
         ("Please send me a quote.", "budget", "The client wants a quote", "send me a quote", "other"),
         ("How much can I spend? 500 dollars.", "budget", "Budget: 500 dollars", "How much can I spend? 500 dollars", "budget"),
         ("Yes 25 March 2027 is fine.", "start_date", "Deadline: 25 March 2027", "25 March 2027", "deadline"),
