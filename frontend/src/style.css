@@ -37,6 +37,9 @@
 .quote { background: color-mix(in srgb, var(--color-marker) 45%, transparent); border-radius: 3px; padding: 1px 0; box-decoration-break: clone; }
 .quote-on { background: var(--color-marker); box-shadow: 0 0 0 2px var(--color-ink); }
 
+@page { margin: 18mm; }
+@media print { body { background: white; } }
+
 @media (prefers-reduced-motion: no-preference) {
   .working { animation: working 1.4s ease-in-out infinite; }
   @keyframes working { 50% { opacity: 0.35; } }
