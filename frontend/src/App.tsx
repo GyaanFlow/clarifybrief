@@ -5,6 +5,7 @@ import { PrintedBrief } from "./download";
 import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, save, splitQuestions, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { ReviewLoading } from "./Loading";
+import { Footer, InfoPage, Menu, PAGES, usePage } from "./Pages";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
@@ -19,6 +20,7 @@ const barButton = "min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-
 
 export function App() {
   const [draft, setDraft] = useState<Draft>(load);
+  const [page, leavePage] = usePage();
   const [busy, setBusy] = useState<Job | null>(null);
   const [errors, setErrors] = useState<Partial<Record<Job, api.ApiError | null>>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -57,6 +59,7 @@ export function App() {
 
   function go(step: Step) {
     setFresh(false);
+    leavePage();
     update({ step });
     toTop();
   }
@@ -78,6 +81,7 @@ export function App() {
   }
 
   function openExample() {
+    leavePage();
     round.current += 1; // An answer that is still on its way belongs to the visitor's draft, not to the example.
     setBusy(null);
     setErrors({});
@@ -112,7 +116,7 @@ export function App() {
       const found = analysis.points.length > 0;
       setDraft({ ...(own ? exampleDraft() : EMPTY), text: draft.text, message: draft.text, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
       say(found ? "Review ready" : (analysis.notice ?? ""));
-      if (found) { setFresh(true); toTop(); }
+      if (found && !location.hash.startsWith("#/")) { setFresh(true); toTop(); } // Never moves someone who is reading a page.
     });
   };
 
@@ -204,33 +208,45 @@ export function App() {
     if (!reading) document.querySelector("[aria-labelledby=paste-title] [role=alert]")?.scrollIntoView({ block: "center" });
   }, [reading]);
 
+  useEffect(() => {
+    const name = page === "lost" ? "Page not found" : page ? PAGES[page].title : step === "Paste" ? "" : step;
+    document.title = name ? `${name}: ClarifyBrief` : "ClarifyBrief: know what your client actually said";
+  }, [page, step]);
+  useEffect(() => {
+    if (page) toTop();
+  }, [page]);
+
   return (
     <>
-    {step === "Brief" && <PrintedBrief draft={draft} />}
-    <div className={`flex min-h-dvh flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0 ${step === "Brief" ? "print:hidden" : ""}`}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:bg-card focus:p-3">Skip to content</a>
+    {step === "Brief" && !page && <PrintedBrief draft={draft} />}
+    <div className={`flex min-h-dvh flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] sm:pb-0 ${step === "Brief" && !page ? "print:hidden" : ""}`}>
+      <a href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }} className="sr-only focus:not-sr-only focus:bg-card focus:p-3">Skip to content</a>
       <header className="on-ink sticky top-0 z-20 bg-ink text-white [@media(max-height:480px)]:static print:static">
         <div className="wrap flex h-14 items-center justify-between gap-2 sm:h-16">
-          <Brand />
+          <button onClick={() => go(step)} aria-label="ClarifyBrief, back to your draft" className="min-h-11 shrink-0 rounded-md"><Brand /></button>
           {/* A thumb reaches the bottom of a phone more easily, so the steps are there on small screens. */}
           <nav aria-label="Steps" className="fixed inset-x-0 bottom-0 bg-ink pb-[env(safe-area-inset-bottom)] sm:static sm:pb-0 print:hidden">
             <ol className="mx-auto flex max-w-lg px-1 py-1.5 sm:gap-1 sm:p-0">
               {STEPS.map((s, i) => (
                 <li key={s} className="min-w-0 flex-1 sm:flex-none">
-                  <button onClick={() => go(s)} disabled={(!ready && s !== "Paste") || busy === "analyze"} aria-current={s === step ? "step" : undefined}
-                    className={`flex min-h-13 w-full flex-col items-center justify-center rounded-lg text-xs font-semibold transition-colors sm:min-h-11 sm:flex-row sm:gap-1.5 sm:px-2 sm:text-sm md:px-2.5 md:text-base lg:px-4 ${s === step ? "bg-white text-ink" : "text-mist enabled:hover:bg-ink-2 enabled:hover:text-white disabled:opacity-60"}`}>
+                  <button onClick={() => go(s)} disabled={(!ready && s !== "Paste") || (busy === "analyze" && !(page && s === step))} aria-current={s === step && !page ? "step" : undefined}
+                    className={`flex min-h-13 w-full flex-col items-center justify-center rounded-lg text-xs font-semibold transition-colors sm:min-h-11 sm:flex-row sm:gap-1.5 sm:px-2 sm:text-sm md:px-2.5 md:text-base lg:px-4 ${s === step && !page ? "bg-white text-ink" : "text-mist enabled:hover:bg-ink-2 enabled:hover:text-white disabled:opacity-60"}`}>
                     <span className="text-base leading-tight font-bold sm:hidden md:inline">{i + 1} </span>{s}
                   </button>
                 </li>
               ))}
             </ol>
           </nav>
-          {own ? <button className={barButton} onClick={closeExample}>Close the example</button>
-            : <button className={barButton} onClick={clear} disabled={!draft.text && !draft.analysis}>Clear draft</button>}
+          <div className="flex shrink-0 items-center">
+            {page ? null : own ? <button className={barButton} onClick={closeExample}>Close<span className="max-[400px]:sr-only sm:max-lg:sr-only"> the example</span></button>
+              : <button className={barButton} onClick={clear} disabled={!draft.text && !draft.analysis}>Clear draft</button>}
+            <Menu />
+          </div>
         </div>
       </header>
 
       <main id="main" ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
+        {page ? <div key={page} className="wrap enter flex-1 py-6 sm:py-10"><InfoPage page={page} start={() => go(step)} example={own ? null : openExample} /></div> : <>
         {own && (
           <div role="note" className="bg-ask-bg text-ask">
             <p className="wrap py-2.5 text-sm sm:text-base">
@@ -261,11 +277,10 @@ export function App() {
             setReply={(text) => update({ reply: text })} submit={reply} decide={decide} />
         )}
         </div>}
+        </>}
       </main>
       <p aria-live="polite" className="sr-only">{spoken}</p>
-      <footer className="wrap py-5 text-sm text-soft">
-        The AI suggests. Our code checks every quote. You decide what to send. Made for the CodeOfDuty Hackathon.
-      </footer>
+      <Footer />
     </div>
     </>
   );

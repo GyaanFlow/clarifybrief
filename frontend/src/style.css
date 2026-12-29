@@ -48,9 +48,14 @@
   .btn-main { @apply bg-ink text-white enabled:hover:bg-ink-2 disabled:border-transparent disabled:bg-line disabled:text-soft; }
   .btn-plain { @apply bg-card text-ink enabled:hover:bg-paper disabled:border-line disabled:text-soft; }
   .btn-text { @apply inline-flex min-h-11 items-center rounded-md px-2 font-semibold underline decoration-edge underline-offset-4 transition-colors enabled:hover:bg-paper enabled:hover:decoration-ink disabled:opacity-60; }
+  .link { @apply font-semibold underline decoration-edge underline-offset-4 hover:decoration-ink; }
   .card { @apply rounded-2xl bg-card shadow-sheet; }
   .field { @apply w-full rounded-lg border border-edge bg-white p-3 text-base placeholder:text-soft; }
 }
+
+/* A browser without popovers hides the menu. The same links are at the bottom of every page. */
+.menu { display: none; }
+.menu:popover-open { display: block; position: fixed; inset: 4rem max(1rem, calc((100vw - 80rem) / 2 + 2rem)) auto auto; width: min(20rem, calc(100vw - 2rem)); max-height: calc(100dvh - 5rem); overflow: auto; margin: 0; border: 0; padding: 0.5rem; }
 
 /* The highlighter and the serif letters always mean one thing: these are the client's exact words. */
 .quote, .words { font-family: var(--font-serif); }
@@ -73,6 +78,7 @@
 @media (prefers-reduced-motion: no-preference) {
   :root { --out: cubic-bezier(0.2, 0.8, 0.2, 1); }
   .enter { animation: enter 0.28s var(--out); }
+  .menu:popover-open { animation: enter 0.18s var(--out); }
   .rise { animation: enter 0.24s var(--out) backwards; }
   .pop { animation: pop 0.24s var(--out) backwards; }
   @keyframes enter { from { opacity: 0; transform: translateY(10px); } }

@@ -1,6 +1,7 @@
 // The page that the client opens. It never reads or changes a saved draft, and it calls no server.
 import { useEffect, useState } from "react";
 import { type Asked, MAX_ANSWER, answersText, readLink } from "./link";
+import { Out } from "./Pages";
 import { Brand, CopyButton } from "./ui";
 
 interface Given { choice: string | null; text: string } // `choice` is an option, "" for "Something else", or null.
@@ -81,6 +82,12 @@ export function Answer() {
           </>
         )}
       </main>
+      {/* New tabs, so that answers which are already typed are not lost. */}
+      <footer className="mx-auto flex max-w-2xl flex-wrap items-center gap-x-2 px-4 pb-8 text-sm text-soft sm:px-6">
+        Made with ClarifyBrief.
+        <Out to="/#/how" className="btn-text">How it works</Out>
+        <Out to="/#/privacy" className="btn-text">Privacy</Out>
+      </footer>
       <p aria-live="polite" className="sr-only">{spoken}</p>
     </div>
   );

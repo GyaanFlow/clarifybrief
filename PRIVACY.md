@@ -1,6 +1,6 @@
 # 🔐 Privacy
 
-What happens to a client's message in ClarifyBrief. The server has no database and no accounts.
+What happens to a client's message in ClarifyBrief. The server has no database and no accounts. The app shows a shorter version on its Privacy page, in [`Pages.tsx`](frontend/src/Pages.tsx), so change both together.
 
 | Data | Where it goes | How long it stays |
 | --- | --- | --- |

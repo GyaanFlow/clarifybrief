@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Answer } from "./Answer";
 import { App } from "./App";
+import { Crash } from "./Crash";
 import { MARK } from "./link";
 import "./style.css";
 
@@ -9,4 +10,4 @@ import "./style.css";
 const answering = location.hash.startsWith(MARK);
 addEventListener("hashchange", () => { if (answering || location.hash.startsWith(MARK)) location.reload(); });
 
-createRoot(document.getElementById("root")!).render(<StrictMode>{answering ? <Answer /> : <App />}</StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><Crash>{answering ? <Answer /> : <App />}</Crash></StrictMode>);

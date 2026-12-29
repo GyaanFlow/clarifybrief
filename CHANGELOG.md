@@ -28,6 +28,9 @@ Changes that users or developers would notice, newest first. The layout follows 
 - New README with real screenshots, diagrams and results, and a privacy page.
 - Filter the points by Confirmed, Unclear or Missing, with a bar that shows how much is settled.
 - Loading screens that show the client's message being read and the shape of the coming answer, and small animations for new reviews, finished work and buttons. All of it is off for people who ask for less motion.
+- A menu with How it works, Team, Privacy, the source code and a way to report a problem. The draft stays as it is while you read.
+- Pages for wrong addresses, and a way out when something breaks or a saved draft is damaged.
+- A title for every page, text for link previews, and an icon for the home screen of a phone.
 
 ### 🔧 Changed
 - New look for every screen: ink and highlighter colours, the client's words in their own typeface, and a wavy line under unclear words. See `docs/DESIGN.md`.

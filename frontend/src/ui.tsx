@@ -3,7 +3,7 @@ import type { ApiError } from "./api";
 import type { ModelUse, Point } from "./types";
 
 export const Brand = () => (
-  <p className="text-xl font-bold tracking-tight">Clarify<span className="rounded-sm bg-marker px-0.5 text-ink">Brief</span></p>
+  <span className="text-xl font-bold tracking-tight">Clarify<span className="rounded-sm bg-marker px-0.5 text-ink">Brief</span></span>
 );
 
 export function Badge({ point }: { point: Pick<Point, "label" | "source"> }) {

@@ -5,10 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#141b34" />
     <meta name="description" content="Paste a client's message and see what is confirmed, what is unclear and what to ask." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ClarifyBrief" />
+    <meta property="og:title" content="Know what your client actually said" />
+    <meta property="og:description" content="Paste a client's message and see what is confirmed, what is unclear and what to ask, with the client's own words as proof." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>ClarifyBrief: know what your client actually said</title>
   </head>
   <body>
+    <noscript><p style="padding: 24px">ClarifyBrief needs JavaScript. Please switch it on for this page and reload.</p></noscript>
     <!-- Seen until the script arrives. React replaces it. -->
     <div id="root"><div class="h-14 bg-ink text-white sm:h-16" style="font-family: 'Bricolage early', sans-serif"><div class="wrap flex h-full items-center"><p class="text-xl font-bold tracking-tight">Clarify<span class="rounded-sm bg-marker px-0.5 text-ink">Brief</span></p></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
