@@ -52,7 +52,7 @@ export function Brief({ draft, setPoints, setTicked, remove, type, undoBar, say 
           <button className="btn-plain" onClick={saveWord} disabled={word === "busy"}>{word === "busy" ? "Making the file…" : "Download Word file"}</button>
           {word === "failed" && <p role="alert" className="col-span-2 font-semibold text-gap">The Word file could not be made. Try again, or copy the brief instead.</p>}
         </div>
-        <Ready points={points} />
+        <Ready points={points} first={draft.analysis?.points ?? []} />
       </div>
       <div className="card min-w-0 px-4 pt-1 pb-6 sm:px-8 sm:pb-8">
       {undoBar}
@@ -74,9 +74,11 @@ export function Brief({ draft, setPoints, setTicked, remove, type, undoBar, say 
   );
 }
 
-function Ready({ points }: { points: Point[] }) {
+function Ready({ points, first }: { points: Point[]; first: Point[] }) {
   const list = readiness(points);
   if (!list.length) return null;
+  // Read from the first review, because the point loses these words once it is filled in.
+  const screens = first.some((p) => subject(p) === "Screens");
   const clear = list.filter((x) => x.clear).length;
   return (
     <section className="card p-4 sm:p-5" aria-labelledby="ready-title">
@@ -91,7 +93,7 @@ function Ready({ points }: { points: Point[] }) {
       <ul className="mt-3 flex flex-wrap gap-2">
         {list.map((x) => (
           <li key={x.category} className={`rounded-md px-1.5 py-0.5 text-sm font-semibold ${x.clear ? "bg-ok-bg text-ok" : "bg-ask-bg text-ask"}`}>
-            <span aria-hidden="true">{x.clear ? "✓" : "?"} </span>{CATEGORY_NAME[x.category]}<span className="sr-only">{x.clear ? ": clear" : ": still open"}</span>
+            <span aria-hidden="true">{x.clear ? "✓" : "?"} </span>{screens && x.category === "pages" ? "Screens" : CATEGORY_NAME[x.category]}<span className="sr-only">{x.clear ? ": clear" : ": still open"}</span>
           </li>
         ))}
       </ul>

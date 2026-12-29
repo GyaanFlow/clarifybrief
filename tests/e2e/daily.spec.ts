@@ -233,4 +233,11 @@ test("an app has screens to settle, and a used-up day is explained", async ({ pa
   await expect(page.getByText("Screens: to be confirmed")).toBeVisible();
   await page.getByRole("button", { name: "Copy message to confirm" }).click();
   await expect.poll(() => clipboard(page)).toContain("\n- Screens");
+  const ready = page.getByRole("region", { name: "Ready to start?" });
+  await expect(ready).toContainText("Screens: still open");
+  await page.getByRole("button", { name: "Fill in: Which screens are needed" }).click();
+  await page.getByLabel("Edit: Which screens are needed").fill("Home and orders");
+  await page.keyboard.press("Enter");
+  await expect(ready).toContainText("Screens: clear");
+  await expect(ready).not.toContainText("Pages");
 });
