@@ -30,6 +30,8 @@ async def _check_meaning(
     for pair in pairs:
         point = next(p for p in confirmed if p.id == pair["id"])
         pair["sentence"] = mask_contacts(sentence_around(view or text, point.spans[0]))
+        if point.earlier:
+            pair["note"] = mask_contacts(f"The client said “{'”, “'.join(point.earlier)}” before. This later message replaces it, so that is no contradiction.")
         if asked and pair["id"] in asked:
             pair["question"] = asked[pair["id"]]
     try:
@@ -75,9 +77,9 @@ async def analyze(claude: Claude, message: str, me: list[str] | None = None) -> 
         )  # fmt: skip
 
     asked = conversation.sign(points, talk, me, message) if talk else {}
-    meaning_checked = await _check_meaning(claude, message, points, trace, {i: mask_contacts(q) for i, q in asked.items()}, view)
     quotes_found = len(points)
     settled = conversation.settle_by_time(points, talk, me) if talk else []
+    meaning_checked = await _check_meaning(claude, message, points, trace, {i: mask_contacts(q) for i, q in asked.items()}, view)
     rules.mark_conflicts(points)
     rules.add_uncovered_vague_words(points, vague, checked.background)
     unused = [*rules.unused_parts(view, points, [*checked.background, *settled]), *checked.background]

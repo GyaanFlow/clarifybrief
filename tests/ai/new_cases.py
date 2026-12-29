@@ -63,7 +63,7 @@ HINDI = [
         missing="deadline content hosting done", given="features budget approval",
     ),
     dict(
-        name="travel", kept=True, message="Bhaiya travel agency ki site banwani hai. Log package dekh ke enquiry form bhar sake. Live chat mat lagana. Kitna kharcha aayega, Monday ko bata dena. Hosting humare paas already hai Hostinger pe. Design badhiya hona chahiye.",
+        name="travel", message="Bhaiya travel agency ki site banwani hai. Log package dekh ke enquiry form bhar sake. Live chat mat lagana. Kitna kharcha aayega, Monday ko bata dena. Hosting humare paas already hai Hostinger pe. Design badhiya hona chahiye.",
         yes=["features|pages: enquiry form", "hosting: Hostinger"], no=["Live chat"], doubt=["style: badhiya"], never=["deadline|start_date|budget: Monday"],
         missing="budget deadline content approval done", given="features hosting",
     ),
@@ -71,6 +71,11 @@ HINDI = [
         name="coaching", kept=True, message="Coaching institute ke liye portal chahiye. Students apna result dekh sake. Fees online ya office mein, abhi tay nahi hai. Agar budget bacha toh video lectures bhi. 1 July 2027 tak ready hona chahiye. Text aur photos aap hi bana dena.",
         yes=["features: result dekh", "deadline: 1 July 2027", "content: Text aur photos"], doubt=["features|budget|other: Fees", "features|content|pages: video lectures"],
         missing="budget hosting approval done", given="features deadline content",
+    ),
+    dict(
+        name="photographer", kept=True, message="Mujhe apne photography kaam ke liye portfolio site chahiye. Log date dekh kar booking request bhej sake. Comments nahi chahiye. Aap kitna charge karoge, Friday tak batana. Site 10 August 2027 tak live ho jani chahiye. Domain mere paas hai.",
+        yes=["features: booking request", "deadline: 10 August 2027"], no=["Comments"], never=["deadline|start_date|budget: Friday"],
+        missing="budget content hosting approval done", given="features deadline",
     ),
 ]  # fmt: skip
 

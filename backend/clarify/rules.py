@@ -221,11 +221,11 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
     return None
 
 
-_FINISH = re.compile(r"\b(?:launch\w*|(?:go|goes|going) live|live (?:on|by)|finish\w*|ready|deliver\w*|complet\w*)\b", re.I)
+_FINISH = re.compile(r"\b(?:launch\w*|(?:go|goes|going) live|live (?:on|by|before|ho|kar\w*|chahiye)|finish\w*|ready|deliver\w*|complet\w*)\b", re.I)
 _CALLED_DEADLINE = re.compile(r"^\W*(?:new |final )?deadline\b", re.I)
 # "Tell me what it will cost" asks for our price. It does not say what the client can spend.
 _ASKS_PRICE = re.compile(rf"\b(?:how much|quot(?:e|ation)|estimate|kitn[aei])\b|{hindi.script('कितना|कितने|कितनी')}", re.I)
-_CAN_SPEND = re.compile(r"\b(?:budget|spend|afford|bajat|kharch\w*)\b|बजट|खर्च", re.I)
+_CAN_SPEND = re.compile(r"\b(?:budget|spend|afford|bajat|kharch kar\w*)\b|बजट|खर्च कर", re.I)
 _START = re.compile(r"\b(?:start|begin|kick ?off|commence)\w*\b", re.I)
 # "People should book classes" is something to build, even if the AI files it under who the visitors are.
 _ACTION = re.compile(r"(?<!who )(?<!that )\b(?:(?:should|must)(?! (?:be|feel|like|love|know|have)\b)|(?:should |must )?be able to) \w+", re.I)
@@ -285,7 +285,8 @@ def check_points(
             if (_FINISH.search(clause) or _CALLED_DEADLINE.search(ai_point.statement)) and not _START.search(clause):
                 category = Category.deadline
                 ai_point = ai_point.model_copy(update={"category": category})
-        if category == Category.budget and _ASKS_PRICE.search(quote) and not (numbers_in(quote) or _CAN_SPEND.search(quote)):
+        asked = sentence_around(text, spans[0]) if category == Category.budget else ""
+        if _ASKS_PRICE.search(asked) and not (numbers_in(quote) or _CAN_SPEND.search(asked) or find_vague(quote)):
             category = Category.other
             ai_point = ai_point.model_copy(update={"category": category})
         # A quote that is only a vague word belongs to that word's subject, whatever the AI says.

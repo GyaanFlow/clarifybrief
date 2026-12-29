@@ -4,7 +4,7 @@
 | --- | --- | :---: | --- |
 | `backend/` | Rules, API, failures and the model ladder | No | `python -m pytest tests/backend` |
 | `e2e/` | The whole workflow in a browser, on computer and phone sizes | No | `npm run test:e2e` in `frontend/` |
-| `ai/` | 30 invented English messages, 14 in Hindi or Hinglish, 7 conversations and 8 later requests that measure the real AI | Yes, about $0.45 for all | `python scripts/measure_ai.py` |
+| `ai/` | 30 invented English messages, 15 in Hindi or Hinglish, 7 conversations and 8 later requests that measure the real AI | Yes, about $0.45 for all | `python scripts/measure_ai.py` |
 
 The first two use a stand-in for Claude, need no key, and run on GitHub for every pull request. The results of the third are in [AI quality](../docs/AI_QUALITY.md).
 

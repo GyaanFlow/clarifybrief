@@ -83,6 +83,9 @@ def test_a_conversation_end_to_end(app):
     assert (new["label"], new["earlier"], new["said_by"], new["said_at"]) == ("confirmed", ["Budget is Rs 40,000"], "Priya", "18:30, 06/01/2027")
     assert not [s for s in body["unused"] if "blog" in CHAT[s["start"] : s["end"]] or "40,000" in CHAT[s["start"] : s["end"]]]
     assert "Gaurav: the builder" in fake.sent[0]["messages"][0]["content"]
+    # The second check hears that the change is meant, and is not asked about the old value.
+    second = fake.sent[1]["messages"][0]["content"].split("<points>")[1].split("</points>")[0]
+    assert "This later message replaces it" in second and '"Budget: Rs 40,000"' not in second
 
 
 def test_only_the_same_person_can_change_a_value(app):
