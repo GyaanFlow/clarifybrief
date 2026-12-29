@@ -1,5 +1,7 @@
 # ClarifyBrief
 
+[![Tests](https://github.com/GyaanFlow/clarifybrief/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/GyaanFlow/clarifybrief/actions/workflows/tests.yml)
+
 Turns vague client requests into clear, evidence-backed project briefs, and asks about what's missing.
 
 An entry for the CodeOfDuty Hackathon. The project was called **BriefReady** in its earlier planning documents.
@@ -73,7 +75,11 @@ npm run test:e2e
 
 ## Put it online
 
-The [`Dockerfile`](Dockerfile) builds one service that serves both the website and the API. [`render.yaml`](render.yaml) sets it up on Render: create a new Blueprint from this repository and enter the API key when asked. A free Render service sleeps when nobody visits, and the website tells the visitor while it wakes up.
+The [`Dockerfile`](Dockerfile) builds one service that serves both the website and the API. Follow [the deployment guide](docs/DEPLOYMENT.md) for Render or Railway.
+
+## Documentation
+
+[Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Development](docs/DEVELOPMENT.md) · [Deployment](docs/DEPLOYMENT.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 ## Privacy and limits
 
