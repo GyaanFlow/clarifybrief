@@ -44,6 +44,7 @@ export interface Analysis {
   vague_words: VagueWord[];
   questions: Question[];
   unused?: Span[]; // Missing in drafts saved by an older version.
+  background?: Span[]; // The part of `unused` that the AI read as background. Missing in older drafts and in the saved example.
   quotes_found: number;
   rejected: number;
   meaning_checked: boolean;

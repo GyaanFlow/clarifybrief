@@ -1,5 +1,5 @@
 import pytest
-from clarify.models import AiPoint, Category, Label, Question
+from clarify.models import AiPoint, Category, Label, Question, Span
 from clarify.questions import merge, repeated_in
 from clarify.rules import (
     CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in,
@@ -314,3 +314,31 @@ def test_the_plans_do_not_ask_twice_about_an_unclear_point():
     unclear = label("maybe pay online", "features", "Online payment", "maybe pay online", "deliverable")
     plan = [Question(id=f"plan-{k}", text=k, from_builder_test=True) for k in ("online_payment", "gallery")]
     assert [q.id for q in merge([unclear], plan)] == ["q-p1", "plan-gallery"]
+
+
+def test_the_ai_can_lower_a_label_but_never_raise_one():
+    point = {"category": "features", "statement": "Online payment", "kind": "deliverable"}
+    text = "We need online payment. Maybe a blog."
+    asked = [AiPoint(**point, quote="online payment", standing=s) for s in ("decided", "undecided")]
+    assert [p.label for p in check_points(text, asked).points] == [Label.confirmed, Label.unclear]
+    blog = AiPoint(category="pages", statement="Blog", quote="Maybe a blog", kind="deliverable", standing="decided")
+    assert check_points(text, [blog]).points[0].label == Label.unclear
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "statement", "quote", "kind", "kind_after"),
+    [
+        ("We don't want pop-ups, ads or a newsletter.", "features", "No newsletter", "newsletter", "exclusion", "exclusion"),
+        ("We have no photos, so please find some.", "content", "Find photos", "We have no photos, so please find some.", "deliverable", "deliverable"),
+        ("It must have online booking. If the budget allows, add a blog.", "features", "Online booking", "It must have online booking.", "deliverable", "deliverable"),
+    ],
+)  # fmt: skip
+def test_found_by_the_30_test_requests(message, category, statement, quote, kind, kind_after):
+    point = label(message, category, statement, quote, kind)
+    assert (point.label, point.kind) == (Label.confirmed, kind_after)
+
+
+def test_a_vague_word_in_background_is_not_a_question():
+    points = []
+    add_uncovered_vague_words(points, find_vague("1 June is too early."), [Span(start=0, end=20)])
+    assert points == []

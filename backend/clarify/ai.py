@@ -1,8 +1,9 @@
 """All calls to Claude. Nothing here decides a label, and no client text is ever logged.
 
 Model ladder: the smallest model answers first. Ordinary code then looks for problems in the answer
-(see quality.py). Only an answer with problems is sent to the next larger model, and the answer with
-the fewest problems is kept.
+(see quality.py). Only an answer with problems moves up, and the next larger model gets the list of
+problems to repair. The answer with the fewest problems is kept. When a larger model cannot do better,
+the ladder stops: the "problem" is then most likely not a mistake.
 """
 
 import asyncio
@@ -74,7 +75,7 @@ class Claude:
 
     async def climb(
         self, job: str, trace: list[ModelUse], system: str, content: str, shape: type[T], effort: str,
-        problems: Callable[[T], int] = lambda _: 0, start: int = 0,
+        problems: Callable[[T], list[str]] = lambda _: [], start: int = 0,
     ) -> T:  # fmt: skip
         """Ask the smallest model first. Move up only when the answer is unusable or has problems."""
         if not self.client or not self.models:
@@ -84,15 +85,24 @@ class Claude:
 
         best: T | None = None
         best_use: ModelUse | None = None
-        fewest = 0
+        notes: list[str] = []
+        ends = time.monotonic() + self.settings.ai_timeout_seconds
         failure: AiUnavailable = AiUnavailable("ai_unusable", UNUSABLE)
         ladder = self.models[min(start, len(self.models) - 1) :]
         if len(ladder) == 1:
             ladder = ladder * 2  # With nothing larger to try, one more attempt can still help.
         for step, model in enumerate(ladder):
+            left = ends - time.monotonic()
+            if step and left < 5:
+                break  # The visitor has waited long enough.
+            last = step + 1 == len(ladder)
             use = ModelUse(job=job, model=model, result="used")
+            ask = content
+            if best is not None:
+                ask += prompts.REPAIR + "\n" + prompts.wrap("problems", "\n".join(notes[:20]))
             try:
-                answer = await self._ask(use, system, content, shape, effort, last=model == self.models[-1])
+                # A model that hangs must not use up the time of the larger ones.
+                answer = await self._ask(use, system, ask, shape, effort, last, left if last else min(left, 30))
             except TryNext as e:
                 failure = e
                 use.result = e.code
@@ -106,14 +116,14 @@ class Claude:
                     break
                 raise
             trace.append(use)
-            count = problems(answer)
-            if best is None or count < fewest:
-                if best_use:
-                    best_use.result = f"{fewest} problems found"
-                best, best_use, fewest = answer, use, count
-            else:
+            found = problems(answer)
+            if best is not None and len(found) >= len(notes):
                 use.result = "no better"
-            if count == 0:
+                break
+            if best_use:
+                best_use.result = f"{len(notes)} {'problem' if len(notes) == 1 else 'problems'} found"
+            best, best_use, notes = answer, use, found
+            if not notes:
                 break
             if step + 1 < len(ladder) and ladder[step + 1] == model:
                 break  # Asking the same model again would cost money without a stronger answer.
@@ -127,10 +137,11 @@ class Claude:
         self._failures = 0
         return best
 
-    async def _ask(self, use: ModelUse, system: str, content: str, shape: type[T], effort: str, last: bool) -> T:
+    async def _ask(self, use: ModelUse, system: str, content: str, shape: type[T], effort: str, last: bool,
+                   seconds: float) -> T:  # fmt: skip
         self._count_call()
         async with self._slots:
-            response = await self._send(use.model, system, content, shape, effort, last)
+            response = await self._send(use.model, system, content, shape, effort, last, seconds)
         use.input_tokens, use.output_tokens = response.usage.input_tokens, response.usage.output_tokens
         log.info("ai job=%s model=%s stop=%s in=%s out=%s", use.job, use.model, response.stop_reason,
                  use.input_tokens, use.output_tokens)  # fmt: skip
@@ -145,13 +156,14 @@ class Claude:
                 pass
         raise TryNext("ai_unusable", UNUSABLE)
 
-    async def _send(self, model: str, system: str, content: str, shape: type[BaseModel], effort: str, last: bool):
+    async def _send(self, model: str, system: str, content: str, shape: type[BaseModel], effort: str, last: bool,
+                    seconds: float):  # fmt: skip
         extra = {}
         if "haiku" not in model:
             # If a safety check declines a harmless request, another Claude model may answer it.
             extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
         # The library retries busy and network errors. Below the top of the ladder, moving up is the retry.
-        client = self.client if last else self.client.with_options(max_retries=0)
+        client = self.client.with_options(max_retries=1 if last else 0, timeout=seconds / 2 if last else seconds)
         try:
             return await client.beta.messages.create(
                 model=model,
@@ -180,22 +192,24 @@ class Claude:
 
     # ---- The four jobs ----
 
-    async def extract(self, message: str, trace: list[ModelUse], problems: Callable[[AiExtraction], int]) -> AiExtraction:
+    async def extract(self, message: str, trace: list[ModelUse], problems: Callable[[AiExtraction], list[str]]) -> AiExtraction:
         content = prompts.wrap("client_message", message)
         return await self.climb("Find points", trace, prompts.EXTRACT, content, AiExtraction, "medium", problems)
 
-    async def supports(self, pairs: list[dict], trace: list[ModelUse], start: int = 0) -> dict[str, bool]:
-        content = prompts.wrap("points", json.dumps(pairs, ensure_ascii=False, indent=1))
+    async def supports(
+        self, pairs: list[dict], text: str, trace: list[ModelUse], start: int = 0
+    ) -> dict[str, bool]:
+        content = prompts.wrap("client_text", text) + prompts.wrap("points", json.dumps(pairs, ensure_ascii=False, indent=1))
         ids = {p["id"] for p in pairs}
         answer = await self.climb(
             "Check meaning", trace, prompts.SUPPORTS, content, AiVerdicts, "low",
-            lambda a: len(ids - {v.id for v in a.verdicts}), start,
+            lambda a: [f"There is no verdict for {i}." for i in sorted(ids - {v.id for v in a.verdicts})], start,
         )  # fmt: skip
         return {v.id: v.supported for v in answer.verdicts if v.id in ids}
 
     async def plan(
         self, message: str, settled: list[Point], size: str, trace: list[ModelUse],
-        problems: Callable[[AiPlan], int], start: int = 0,
+        problems: Callable[[AiPlan], list[str]], start: int = 0,
     ) -> AiPlan:  # fmt: skip
         content = prompts.wrap("client_message", message) + prompts.wrap("settled_points", _list_points(settled))
         system = prompts.PLAN.format(size=SIZES[size])
@@ -203,7 +217,7 @@ class Claude:
 
     async def read_reply(
         self, message: str, points: list[Point], questions: list[Question], reply: str, trace: list[ModelUse],
-        problems: Callable[[AiUpdates], int],
+        problems: Callable[[AiUpdates], list[str]],
     ) -> AiUpdates:  # fmt: skip
         asked = "\n".join(f"{n}. {q.text} {' / '.join(q.options)}" for n, q in enumerate(questions, 1))
         content = (

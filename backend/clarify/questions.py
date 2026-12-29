@@ -2,8 +2,6 @@
 
 import re
 
-import re
-
 from .builder import DECISIONS, NOT_DECIDED
 from .models import Category, Label, Point, Question, Span
 from .rules import CONFLICT_REASON

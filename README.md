@@ -44,7 +44,7 @@ A fixed list then finds what is Missing, whatever the AI says.
 
 ## Small model first
 
-To save tokens, the smallest Claude model answers first. Ordinary code then looks for problems it can prove: invented quotes, changed numbers, facts that were left out, or an unusable answer. Only then does the next larger model try, and the answer with the fewest problems is kept. The website shows which models were used. See [`ai.py`](backend/clarify/ai.py) and [`quality.py`](backend/clarify/quality.py).
+To save tokens, the smallest Claude model answers first. Ordinary code then looks for problems it can prove: invented quotes, changed numbers, facts that were left out, or an unusable answer. Only then does the next larger model try, with a list of the problems to repair. The answer with the fewest problems is kept, and the website shows which models were used. We measure this on 30 invented requests: see [AI_QUALITY.md](docs/AI_QUALITY.md). See [`ai.py`](backend/clarify/ai.py) and [`quality.py`](backend/clarify/quality.py).
 
 ## Run it on your computer
 
