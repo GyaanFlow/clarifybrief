@@ -6,10 +6,11 @@ import { Paste } from "./Paste";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
 import { Review } from "./Review";
-import type { Point, Proposal } from "./types";
-import { ErrorBox, Working } from "./ui";
+import type { Point, Proposal, Question } from "./types";
+import { ErrorBox, UndoBar, Working } from "./ui";
 
 type Job = "analyze" | "builder" | "reply";
+interface Removed { what: string; focus: string; before: Draft; after: Draft }
 
 export function App() {
   const [draft, setDraft] = useState<Draft>(load);
@@ -17,6 +18,7 @@ export function App() {
   const [errors, setErrors] = useState<Partial<Record<Job, api.ApiError | null>>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [spoken, say] = useState("");
+  const [removed, setRemoved] = useState<Removed | null>(null);
   const [waking, setWaking] = useState(false);
   const [meaningChecked, setMeaningChecked] = useState(true);
   const main = useRef<HTMLElement>(null);
@@ -83,6 +85,33 @@ export function App() {
 
   const setPoints = (points: Point[]) => setDraft((d) => ({ ...d, points, questions: stillOpen(d.questions, points) }));
 
+  /** One step of undo. `focus` is the button to return to after an undo. */
+  function remove(what: string, focus: string, change: Partial<Draft>) {
+    const after = { ...draft, ...change };
+    setDraft(after);
+    setRemoved({ what, focus, before: draft, after });
+    say(`Removed: ${what}`);
+  }
+  const removePoint = (p: Point) => {
+    const points = draft.points.filter((x) => x.id !== p.id);
+    remove(p.statement, `remove-${p.id}`, { points, questions: stillOpen(draft.questions, points) });
+  };
+  const removeQuestion = (q: Question) =>
+    remove(q.text, `remove-${q.id}`, { questions: draft.questions.filter((x) => x.id !== q.id) });
+
+  function undo({ what, focus, before }: Removed) {
+    update({ points: before.points, questions: before.questions, ticked: before.ticked });
+    setRemoved(null);
+    say(`Restored: ${what}`);
+    requestAnimationFrame(() => document.getElementById(focus)?.focus());
+  }
+  // Any later change to these lists ends the undo, so it can never overwrite newer work.
+  const canUndo = removed && (["points", "questions", "ticked"] as const).every((k) => draft[k] === removed.after[k]);
+  const undoBar = canUndo && (
+    <UndoBar key={removed.focus} what={removed.what} undo={() => undo(removed)}
+      close={() => { setRemoved(null); main.current?.focus({ preventScroll: true }); }} />
+  );
+
   function decide(p: Proposal, yes: boolean) {
     setDraft((d) => {
       const points = yes ? accept(d.points, p) : d.points;
@@ -139,10 +168,10 @@ export function App() {
           </>
         )}
         {step === "Review" && <Review draft={draft} selected={selected} select={setSelected} go={go} />}
-        {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} />}
+        {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
         {step === "Questions" && (
           <Questions draft={draft} busy={busy === "builder"} error={errors.builder ?? null} run={builder} go={go} say={say}
-            setShowAll={(showAll) => update({ showAll })} setQuestions={(questions) => update({ questions })} setSent={(sent) => update({ sent })} />
+            setShowAll={(showAll) => update({ showAll })} remove={removeQuestion} undoBar={undoBar} setSent={(sent) => update({ sent })} />
         )}
         {step === "Reply" && (
           <Reply draft={draft} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}

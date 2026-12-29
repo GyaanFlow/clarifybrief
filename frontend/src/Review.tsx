@@ -59,12 +59,15 @@ export function Review({ draft, selected, select, go }: Props) {
             <p className="mt-4 max-h-[60vh] overflow-auto text-lg leading-8 break-words whitespace-pre-wrap">
               {parts.map((part, i) =>
                 part.ids.length ? (
-                  <button
-                    key={i} onClick={() => show(part.ids[0])} aria-pressed={part.ids.includes(selected ?? "")}
-                    className={`inline cursor-pointer text-left whitespace-pre-wrap ${part.ids.includes(selected ?? "") ? "quote-on" : "quote"}`}
+                  // Not a <button>, because its text cannot continue on the next line.
+                  <span
+                    key={i} role="button" tabIndex={0} onClick={() => show(part.ids[0])}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(part.ids[0]); } }}
+                    aria-pressed={part.ids.includes(selected ?? "")}
+                    className={`cursor-pointer ${part.ids.includes(selected ?? "") ? "quote-on" : "quote"}`}
                   >
                     {part.text}
-                  </button>
+                  </span>
                 ) : (
                   <span key={i}>{part.text}</span>
                 ),
