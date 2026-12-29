@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { type Draft, briefText, checklistText, edited, sections } from "./draft";
+import { type Draft, addedPoint, briefText, checklistText, edited, sections } from "./draft";
 import { CATEGORY_NAME, type Kind, type Point } from "./types";
 import { Badge, CopyButton } from "./ui";
 
@@ -16,11 +16,7 @@ export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Pro
   const { points, ticked } = draft;
   const s = sections(points);
   const change = (p: Point, statement: string) => setPoints(points.map((x) => (x.id === p.id ? edited(p, statement) : x)));
-  const add = (kind: Kind) => (statement: string) =>
-    setPoints([...points, {
-      id: `you-${Date.now()}`, category: "other", kind, statement, quote: null, spans: [], label: "confirmed",
-      source: "added_by_you", reason: null,
-    }]);
+  const add = (kind: Kind) => (statement: string) => setPoints([...points, addedPoint(statement, kind)]);
   const row = (p: Point) => <Row key={p.id} point={p} change={change} remove={remove} />;
 
   return (

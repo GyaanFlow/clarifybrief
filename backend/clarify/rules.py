@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from .models import AiPoint, Category, Kind, Label, Point, Source, Span, VagueWord
 from .text import find_quote, sentence_around, without_list_numbers, words_before
-from .words import HEDGES, NEGATION, find_vague
+from .words import FILLER, HEDGES, NEGATION, find_vague
 
 # ---- Numbers and dates ----
 
@@ -245,6 +245,40 @@ def add_uncovered_vague_words(points: list[Point], vague: list[VagueWord]) -> No
                 reason=f"“{v.word}” can mean different things to different people.",
             )
         )
+
+
+_PIECE_END = re.compile(r"[.!?,;:]+(?=\s|$)|\n|\b(?:and|but|also|plus)\b", re.I)
+_WORD = re.compile(r"\w+(?:['\u2019-]\w+)*")
+
+
+def unused_parts(text: str, points: list[Point]) -> list[Span]:
+    """Client words that no point covers, so that nothing is dropped without a warning. Some will be small talk."""
+    covered = [False] * len(text)
+    for p in points:
+        for s in p.spans:
+            covered[s.start : s.end] = [True] * (s.end - s.start)
+
+    found: list[Span] = []
+    start = 0
+    for end, after in [*((m.start(), m.end()) for m in _PIECE_END.finditer(text)), (len(text), len(text))]:
+        words = [m for m in _WORD.finditer(text, start, end)]
+        start = after
+        parts: list[list[re.Match[str]]] = [[]]
+        for w in words:
+            if any(covered[w.start() : w.end()]):
+                parts.append([])
+            else:
+                parts[-1].append(w)
+        partly_used = len(parts) > 1
+        for part in parts:
+            while part and part[0].group().lower().replace("\u2019", "'") in FILLER:
+                part.pop(0)
+            while part and part[-1].group().lower().replace("\u2019", "'") in FILLER:
+                part.pop()
+            # One word beside a used quote is usually only grammar, such as "launch" before "by 20 March".
+            if len(part) > partly_used:
+                found.append(Span(start=part[0].start(), end=part[-1].end()))
+    return found
 
 
 REQUIRED = {

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Brief } from "./Brief";
-import { type Draft, EMPTY, STEPS, type Step, accept, load, save, stillOpen } from "./draft";
+import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, load, mergeQuestions, save, stillOpen } from "./draft";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
 import { Review } from "./Review";
-import type { Point, Proposal, Question } from "./types";
+import type { Point, Proposal, Question, Span } from "./types";
 import { ErrorBox, UndoBar, Working } from "./ui";
 
 type Job = "analyze" | "builder" | "reply";
@@ -62,14 +62,14 @@ export function App() {
       setErrors({});
       setSelected(null);
       const found = analysis.points.length > 0;
-      setDraft({ ...EMPTY, text: draft.text, message: draft.text, analysis, points: analysis.points, questions: analysis.questions, step: found ? "Review" : "Paste" });
+      setDraft({ ...EMPTY, text: draft.text, message: draft.text, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
       say(found ? "Review ready" : (analysis.notice ?? ""));
       if (found) { window.scrollTo(0, 0); main.current?.focus(); }
     });
 
   const builder = () =>
     run("builder", () => api.builderTest(draft.message, draft.points), (result) => {
-      setDraft((d) => ({ ...d, builder: result, questions: stillOpen(result.questions, d.points) }));
+      setDraft((d) => ({ ...d, builder: result, questions: stillOpen(mergeQuestions(result.questions, d), d.points) }));
       say("Builder Test ready");
     });
 
@@ -97,16 +97,30 @@ export function App() {
     remove(p.statement, `remove-${p.id}`, { points, questions: stillOpen(draft.questions, points) });
   };
   const removeQuestion = (q: Question) =>
-    remove(q.text, `remove-${q.id}`, { questions: draft.questions.filter((x) => x.id !== q.id) });
+    remove(q.text, `remove-${q.id}`, { questions: draft.questions.filter((x) => x.id !== q.id), dropped: [...draft.dropped, q.id] });
+
+  /** Client words that no point covers: add them to the brief, ask about them or hide them. */
+  function placeWords(words: string, span: Span, action: "add" | "ask" | "ignore") {
+    const unused = draft.unused.filter((s) => s.start !== span.start);
+    if (action === "ignore") return remove(words, `ignore-${span.start}`, { unused });
+    if (action === "ask") {
+      update({ unused, questions: [askAbout(words, span), ...draft.questions].sort((a, b) => b.priority - a.priority) });
+      say(`Question added: ${words}`);
+    } else {
+      update({ unused, points: [...draft.points, addedPoint(words, "detail")] });
+      say(`Added to the brief: ${words}`);
+    }
+    document.getElementById("unused-title")?.focus();
+  }
 
   function undo({ what, focus, before }: Removed) {
-    update({ points: before.points, questions: before.questions, ticked: before.ticked });
+    update({ points: before.points, questions: before.questions, ticked: before.ticked, dropped: before.dropped, unused: before.unused });
     setRemoved(null);
     say(`Restored: ${what}`);
     requestAnimationFrame(() => document.getElementById(focus)?.focus());
   }
   // Any later change to these lists ends the undo, so it can never overwrite newer work.
-  const canUndo = removed && (["points", "questions", "ticked"] as const).every((k) => draft[k] === removed.after[k]);
+  const canUndo = removed && (["points", "questions", "ticked", "unused"] as const).every((k) => draft[k] === removed.after[k]);
   const undoBar = canUndo && (
     <UndoBar key={removed.focus} what={removed.what} undo={() => undo(removed)}
       close={() => { setRemoved(null); main.current?.focus({ preventScroll: true }); }} />
@@ -167,7 +181,7 @@ export function App() {
             </div>
           </>
         )}
-        {step === "Review" && <Review draft={draft} selected={selected} select={setSelected} go={go} />}
+        {step === "Review" && <Review draft={draft} selected={selected} select={setSelected} go={go} placeWords={placeWords} undoBar={undoBar} />}
         {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
         {step === "Questions" && (
           <Questions draft={draft} busy={busy === "builder"} error={errors.builder ?? null} run={builder} go={go} say={say}

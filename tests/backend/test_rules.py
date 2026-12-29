@@ -2,7 +2,8 @@ import pytest
 from clarify.models import AiPoint, Category, Label, Question
 from clarify.questions import repeated_in
 from clarify.rules import (
-    CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in, value_of,
+    CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in,
+    unused_parts, value_of,
 )  # fmt: skip
 from clarify.text import find_quote, mask_contacts
 from clarify.words import find_vague
@@ -207,3 +208,42 @@ def test_a_list_number_does_not_make_a_conflict():
     ).points  # fmt: skip
     assert point.label == Label.confirmed
     assert value_of(point) == value_of(label(BAKERY, "deadline", "By 20 March", "by 20 March"))
+
+
+def unused(text, *quotes):
+    points = check_points(text, [AiPoint(category="other", statement="x", quote=q, kind="detail") for q in quotes]).points
+    assert len(points) == len(quotes)
+    return [text[s.start : s.end] for s in unused_parts(text, points)]
+
+
+def test_unused_words_in_a_bakery_message():
+    quotes = ["modern website for our bakery", "by 20 March", "a menu page", "a contact form", "No blog", "I'll send the photos"]
+    assert unused(BAKERY, *quotes, "start ASAP") == ["gallery"]
+
+
+def test_unused_words_in_a_yoga_message():
+    text = (
+        "Hey! I run a yoga studio with 3 locations. Launch by 20 March, we go live on 5 April. Budget is 50k. People "
+        "should book classes and maybe pay online. Can you also do SEO? Same as my friend's site basically."
+    )
+    quotes = ["by 20 March", "go live on 5 April", "Budget is 50k", "book classes", "pay online", "Same as"]
+    assert unused(text, *quotes) == ["run a yoga studio with 3 locations", "SEO", "friend's site"]
+
+
+def test_unused_words_in_a_longer_email():
+    text = (
+        "Dear Asha,\n\nHope you are well. Our clinic needs a new website. Patients must see opening hours, and the logo "
+        "needs redoing. Budget: Rs 50,000.\n\nThanks,\nRavi"
+    )
+    found = unused(text, "clinic needs a new website", "Rs 50,000")
+    assert "logo needs redoing" in found and any("opening hours" in f for f in found)
+    assert not any("50,000" in f or "website" in f for f in found)
+
+
+def test_unused_words_keep_their_place_after_emoji_and_hidden_numbers():
+    text = mask_contacts("🥐🥐 We need a menu. Call +91 98765 43210. A gallery")
+    assert unused(text, "a menu") == ["gallery"]
+
+
+def test_a_fully_used_message_has_no_leftovers():
+    assert unused("We need a menu page, please. Thanks!", "a menu page") == []

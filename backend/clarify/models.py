@@ -140,6 +140,7 @@ class AnalyzeResponse(BaseModel):
     points: list[Point]
     vague_words: list[VagueWord]
     questions: list[Question]
+    unused: list[Span] = Field(default_factory=list)  # Client words that no point covers.
     quotes_found: int
     rejected: int
     meaning_checked: bool

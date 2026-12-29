@@ -65,12 +65,13 @@ async def analyze(claude: Claude, message: str) -> AnalyzeResponse:
     rules.mark_conflicts(points)
     quotes_found = len(points)
     rules.add_uncovered_vague_words(points, vague)
+    unused = rules.unused_parts(masked, points)
     points += rules.missing_points(points, message)
     notice = None
     if not extraction.in_english:
         notice = "This message does not look like English. ClarifyBrief is built for English, so check every point."
     return AnalyzeResponse(
-        points=points, vague_words=vague, questions=questions_for(points), quotes_found=quotes_found,
+        points=points, vague_words=vague, questions=questions_for(points), unused=unused, quotes_found=quotes_found,
         rejected=checked.rejected, meaning_checked=meaning_checked, notice=notice, ai_calls=trace,
     )  # fmt: skip
 

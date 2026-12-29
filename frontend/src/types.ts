@@ -42,6 +42,7 @@ export interface Analysis {
   points: Point[];
   vague_words: VagueWord[];
   questions: Question[];
+  unused?: Span[]; // Missing in drafts saved by an older version.
   quotes_found: number;
   rejected: number;
   meaning_checked: boolean;
