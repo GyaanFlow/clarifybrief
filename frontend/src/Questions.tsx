@@ -102,7 +102,7 @@ function Plans({ builder }: { builder: BuilderTest }) {
                 <tr key={d.key} className="border-b border-line">
                   <th scope="row" className="p-2 font-semibold">{d.label}</th>
                   <td className="p-2">{d.smallest}</td><td className="p-2">{d.typical}</td><td className="p-2">{d.fullest}</td>
-                  <td className="p-2"><span className={`rounded px-1.5 py-0.5 ${look[d.result] ?? ""}`}>{d.result}</span></td>
+                  <td className="p-2"><span className={`inline-block rounded px-1.5 py-0.5 ${look[d.result] ?? ""}`}>{d.result}</span></td>
                 </tr>
               ))}
             </tbody>
