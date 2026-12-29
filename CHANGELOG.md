@@ -9,7 +9,8 @@ Changes that users or developers would notice, newest first. The layout follows 
 - Evidence rules that decide Confirmed, Unclear and Missing.
 - Model ladder that asks the smallest Claude model first.
 - Builder Test and Reply Loop.
-- One Docker image for the website and API, with a Render setup file.
+- One Docker image for the website and API, for your own computer or Railway.
+- Render setup with the website and the backend as two services, so that the page opens at once.
 - The running commit in `/health`, so a deployment can be checked.
 - Documentation for the architecture, API, development and deployment.
 

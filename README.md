@@ -77,7 +77,7 @@ npm run test:e2e
 
 ## Put it online
 
-The [`Dockerfile`](Dockerfile) builds one service that serves both the website and the API. Follow [the deployment guide](docs/DEPLOYMENT.md) for Render or Railway.
+On Render, the website and the backend are two services, set up by [`render.yaml`](render.yaml). The [`Dockerfile`](Dockerfile) builds one image with both, for Railway or your own computer. Follow [the deployment guide](docs/DEPLOYMENT.md) for Render or Railway.
 
 ## Documentation
 
