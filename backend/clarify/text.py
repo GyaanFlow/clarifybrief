@@ -77,6 +77,13 @@ def words_before(text: str, span: Span) -> str:
     return text[start : span.start]
 
 
+def around(text: str, span: Span) -> tuple[str, str, str]:
+    """What the same sentence says before and after the quote, and what the same clause says after it."""
+    start, stop = _segment(text, span, _SENTENCE_BREAK)
+    _, clause_stop = _segment(text, span, _CLAUSE_BREAK)
+    return text[start : span.start], text[span.end : stop], text[span.end : clause_stop]
+
+
 def sentence_around(text: str, span: Span) -> str:
     # A quote can include its own final punctuation, so search from its last letter.
     end = span.end

@@ -103,6 +103,7 @@ class Point(BaseModel):
     label: Label
     source: Source = Source.request
     reason: str | None = Field(default=None, max_length=500)
+    answer_to: str | None = Field(default=None, max_length=600)  # The question, when the quote is only a short answer.
 
 
 class VagueWord(BaseModel):

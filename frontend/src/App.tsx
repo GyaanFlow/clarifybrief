@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Brief } from "./Brief";
 import { PrintedBrief } from "./download";
-import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, load, mergeQuestions, save, stillOpen } from "./draft";
+import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, changeOf, load, mergeQuestions, save, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
@@ -161,7 +161,8 @@ export function App() {
   function decide(p: Proposal, yes: boolean) {
     setDraft((d) => {
       const points = yes ? accept(d.points, p) : d.points;
-      return { ...d, points, questions: stillOpen(d.questions, points), proposals: (d.proposals ?? []).filter((x) => x.id !== p.id) };
+      return { ...d, points, questions: stillOpen(d.questions, points), proposals: (d.proposals ?? []).filter((x) => x.id !== p.id),
+        changes: yes ? [...d.changes, changeOf(d.points, p)] : d.changes };
     });
     say(yes ? "Accepted" : "Rejected");
   }

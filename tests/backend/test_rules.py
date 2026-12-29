@@ -1,6 +1,6 @@
 import pytest
 from clarify.models import AiPoint, Category, Label, Question
-from clarify.questions import repeated_in
+from clarify.questions import merge, repeated_in
 from clarify.rules import (
     CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in,
     unused_parts, value_of,
@@ -247,3 +247,70 @@ def test_unused_words_keep_their_place_after_emoji_and_hidden_numbers():
 
 def test_a_fully_used_message_has_no_leftovers():
     assert unused("We need a menu page, please. Thanks!", "a menu page") == []
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "statement", "quote"),
+    [
+        ("We need 5-7 pages.", "pages", "5 pages", "5-7 pages"),
+        ("Budget is between Rs 40,000 and Rs 60,000.", "budget", "Budget: Rs 40,000", "between Rs 40,000 and Rs 60,000"),
+        ("Finish by 20 March or 5 April.", "deadline", "Deadline: 20 March", "by 20 March"),
+        ("Launch after 20 March.", "deadline", "Deadline: 20 March", "20 March"),
+        ("Budget Rs 50000 is too much for us.", "budget", "Budget: Rs 50,000", "Budget Rs 50000"),
+        ("We want a blog or a news page.", "pages", "Blog", "a blog"),
+        ("If the budget allows, add a blog.", "pages", "Blog", "add a blog"),
+        ("Add a blog if there is time.", "pages", "Blog", "Add a blog"),
+        ("We need login, unless it costs extra.", "features", "Login", "login"),
+        ("A contact form instead of a shop.", "features", "Shop", "a shop"),
+        ("Our old site had a blog.", "pages", "Blog", "a blog"),
+        ("A blog would be nice.", "pages", "Blog", "A blog"),
+        ("I'd like a gallery in the future.", "pages", "Gallery", "a gallery"),
+        ("We don't want pop-ups, ads or a blog.", "pages", "Blog", "a blog"),
+        ("We don't want pop-ups, a blog or ads.", "pages", "Blog", "a blog"),
+    ],
+)
+def test_the_rest_of_the_sentence_can_change_a_quote(message, category, statement, quote):
+    kind = "detail" if category in ("budget", "deadline") else "deliverable"
+    assert label(message, category, statement, quote, kind).label == Label.unclear
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "statement", "quote", "kind"),
+    [
+        ("Launch on 2027-03-20.", "deadline", "Deadline: 2027-03-20", "2027-03-20", "detail"),
+        ("We need 5 to 7 pages.", "pages", "5 to 7 pages", "5 to 7 pages", "deliverable"),
+        ("Visitors can pay by card or UPI.", "features", "Pay by card or UPI", "pay by card or UPI", "deliverable"),
+        ("We don't have a logo, but we need a gallery and a shop.", "pages", "Gallery", "a gallery", "deliverable"),
+        ("We need a gallery, and if you have questions call me.", "pages", "Gallery", "a gallery", "deliverable"),
+        ("Instead of a blog, we want a gallery.", "pages", "Gallery", "a gallery", "deliverable"),
+        ("Our old site was slow. We need a booking page.", "pages", "Booking page", "a booking page", "deliverable"),
+        ("I'll send the photos later.", "content", "The client sends the photos", "I'll send the photos", "client_task"),
+    ],
+)
+def test_plain_requests_stay_confirmed(message, category, statement, quote, kind):
+    assert label(message, category, statement, quote, kind).label == Label.confirmed
+
+
+def test_launch_and_go_live_dates_conflict():
+    text = "Launch by 20 March, we go live on 5 April. We can start on 1 March."
+    points = check_points(text, [
+        AiPoint(category="start_date", statement="Launch by 20 March", quote="Launch by 20 March", kind="detail"),
+        AiPoint(category="deadline", statement="Go live on 5 April", quote="go live on 5 April", kind="detail"),
+        AiPoint(category="start_date", statement="Start on 1 March", quote="start on 1 March", kind="detail"),
+    ]).points  # fmt: skip
+    mark_conflicts(points)
+    assert [p.category for p in points] == ["deadline", "deadline", "start_date"]
+    assert [p.reason for p in points] == [CONFLICT_REASON, CONFLICT_REASON, None]
+
+
+def test_a_number_of_products_does_not_answer_which_pages():
+    products = label("A shop with 25 products", "pages", "25 products", "25 products", "deliverable")
+    assert "pages" in {p.category for p in missing_points([products])}
+    pages = label("We need 5 pages", "pages", "5 pages", "5 pages", "deliverable")
+    assert "pages" not in {p.category for p in missing_points([pages])}
+
+
+def test_the_plans_do_not_ask_twice_about_an_unclear_point():
+    unclear = label("maybe pay online", "features", "Online payment", "maybe pay online", "deliverable")
+    plan = [Question(id=f"plan-{k}", text=k, from_builder_test=True) for k in ("online_payment", "gallery")]
+    assert [q.id for q in merge([unclear], plan)] == ["q-p1", "plan-gallery"]

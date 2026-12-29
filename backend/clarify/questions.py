@@ -2,7 +2,9 @@
 
 import re
 
-from .builder import NOT_DECIDED
+import re
+
+from .builder import DECISIONS, NOT_DECIDED
 from .models import Category, Label, Point, Question, Span
 from .rules import CONFLICT_REASON
 from .text import find_quote, mask_contacts
@@ -93,15 +95,35 @@ def repeated_in(reply: str, questions: list[Question]) -> list[Span]:
     return found
 
 
+# Builder Test questions that ask the same as a question about a missing point.
+SAME_SUBJECT = {
+    "plan-writing_text": "q-missing-content",
+    "plan-photography": "q-missing-content",
+    "plan-domain_and_hosting": "q-missing-hosting",
+}
+
+
+def _asked_already(q: Question, points: list[Point], ids: set[str]) -> bool:
+    """"Maybe pay online" already has a question, so the plans must not ask about online payment again."""
+    if SAME_SUBJECT.get(q.id) in ids:
+        return True
+    decision = DECISIONS.get(q.id.removeprefix("plan-"))
+    return decision is not None and any(
+        p.label == Label.unclear and f"q-{p.id}" in ids and re.search(decision.answered_by, p.quote or "", re.I) for p in points
+    )
+
+
+def is_about(q: Question, point: Point) -> bool:
+    """Whether a bare answer to this question, such as "Yes", can settle this point."""
+    if q.id.startswith("q-conflict-"):
+        return q.id == f"q-conflict-{point.category}"
+    return f"q-{point.id}" in (q.id, SAME_SUBJECT.get(q.id))
+
+
 def merge(points: list[Point], from_plans: list[Question]) -> list[Question]:
     """One ranked list. A plan question is dropped when a point question already asks the same thing."""
     base = questions_for(points)
     texts = {q.text for q in base}
     ids = {q.id for q in base}
-    same_subject = {
-        "plan-writing_text": "q-missing-content",
-        "plan-photography": "q-missing-content",
-        "plan-domain_and_hosting": "q-missing-hosting",
-    }
-    extra = [q for q in from_plans if q.text not in texts and same_subject.get(q.id) not in ids]
+    extra = [q for q in from_plans if q.text not in texts and not _asked_already(q, points, ids)]
     return sorted([*base, *extra], key=lambda q: -q.priority)

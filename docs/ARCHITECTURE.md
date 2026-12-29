@@ -22,7 +22,7 @@ flowchart LR
 | `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
 | `frontend/src/download.tsx` | The printed brief and the Word file |
 | `frontend/src/example.ts`, `example.json` | The saved example, recorded by `scripts/record_example.py` |
-| `frontend/src/draft.ts` | Saves the draft in the browser |
+| `frontend/src/draft.ts` | Saves the draft in the browser, applies accepted changes, and works out which of the eight essentials are still open |
 | `backend/clarify/main.py` | Routes, limits, security headers and error messages |
 | `backend/clarify/service.py` | The three jobs: analyse, Builder Test and read a reply |
 | `backend/clarify/rules.py`, `words.py`, `text.py` | Find the quote, compare numbers and dates, spot vague words, decide the label, list what is missing |

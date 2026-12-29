@@ -31,7 +31,7 @@ test("the saved example works from Paste to Reply with the backend switched off"
   await page.getByRole("button", { name: /^Accept: Budget/ }).click();
   await step(page, "Brief");
   await expect(page.getByText(BANNER)).toBeVisible();
-  await expect(page.locator("#main").getByText("“Rs 60,000”")).toBeVisible();
+  await expect(page.locator("#main").getByRole("paragraph").filter({ hasText: "“Rs 60,000”" })).toBeVisible();
   expect(calls).toEqual([]);
 
   await page.getByRole("button", { name: "Close the example" }).click();

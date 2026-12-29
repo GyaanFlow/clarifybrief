@@ -35,7 +35,7 @@ test("from the link to answers to accepted changes", async ({ page, context }) =
   await page.getByRole("button", { name: "Find changes" }).click();
   await page.getByRole("button", { name: "Accept: Budget: $900" }).click();
   await page.getByRole("navigation").getByRole("button", { name: "Brief" }).click();
-  await expect(page.getByText("Budget: $900", { exact: true })).toBeVisible();
+  await expect(page.getByRole("paragraph").filter({ hasText: "Budget: $900" })).toBeVisible();
 });
 
 test("options, skipped questions and something else", async ({ page }) => {

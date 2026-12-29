@@ -1,7 +1,7 @@
 import type { ApiError } from "./api";
 import { type Draft, MAX } from "./draft";
 import { CATEGORY_NAME, type Point, type Proposal } from "./types";
-import { Badge, ErrorBox, Working } from "./ui";
+import { Badge, ErrorBox, Quote, Working } from "./ui";
 
 interface Props {
   draft: Draft;
@@ -87,7 +87,7 @@ function Side({ title, point }: { title: string; point: Point | null }) {
         <>
           <p className="mt-1 mb-2 font-semibold break-words">{point.statement}</p>
           <Badge point={point} />
-          {point.quote && <p className="mt-2 text-sm break-words"><span className="quote">“{point.quote}”</span></p>}
+          {point.quote && <p className="mt-2 text-sm break-words"><Quote of={point} /></p>}
           {point.label === "unclear" && point.reason && <p className="mt-1 text-sm text-ask">{point.reason}</p>}
         </>
       ) : <p className="mt-1">Not in the brief yet</p>}

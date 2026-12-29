@@ -2,7 +2,7 @@
 import { type Draft, sections } from "./draft";
 import { CATEGORY_NAME, type Point } from "./types";
 
-interface Line { text: string; quote: string; note: string; tick?: boolean }
+interface Line { text: string; quote: string; asked: string; note: string; tick?: boolean }
 interface Part { title: string; lines: Line[] }
 
 export const TITLE = "Project brief (DRAFT)";
@@ -11,7 +11,7 @@ const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", mon
 
 export function outline({ points, ticked }: Pick<Draft, "points" | "ticked">): Part[] {
   const s = sections(points);
-  const line = (p: Point): Line => ({ text: p.statement, quote: p.quote ?? "", note: p.source === "added_by_you" ? "added by us" : "" });
+  const line = (p: Point): Line => ({ text: p.statement, quote: p.quote ?? "", asked: p.answer_to ? ` in answer to: ${p.answer_to}` : "", note: p.source === "added_by_you" ? "added by us" : "" });
   const open = (p: Point): Line => ({ ...line(p), text: `${CATEGORY_NAME[p.category]}: ${p.statement}`, note: "" });
   return [
     { title: "Goal", lines: s.goal.map(line) },
@@ -36,7 +36,7 @@ export function PrintedBrief({ draft }: { draft: Draft }) {
             {part.lines.map((l, i) => (
               <li key={i} className="break-inside-avoid py-1 break-words">
                 {l.tick === undefined ? "•" : l.tick ? "☑" : "☐"} {l.text}{l.note && ` (${l.note})`}
-                {l.quote && <span className="block pl-5 text-sm italic">“{l.quote}”</span>}
+                {l.quote && <span className="block pl-5 text-sm italic">“{l.quote}”{l.asked}</span>}
               </li>
             ))}
           </ul>
@@ -58,7 +58,7 @@ export async function downloadWord(draft: Draft) {
         keepLines: true,
         children: [
           new TextRun(mark + l.text + (l.note && ` (${l.note})`)),
-          ...(l.quote ? [new TextRun({ text: `“${l.quote.replace(/\s+/g, " ")}”`, italics: true, break: 1 })] : []),
+          ...(l.quote ? [new TextRun({ text: `“${l.quote.replace(/\s+/g, " ")}”${l.asked}`, italics: true, break: 1 })] : []),
         ],
       });
     }),
