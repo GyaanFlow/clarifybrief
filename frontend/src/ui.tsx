@@ -1,0 +1,100 @@
+import { type ReactNode, useEffect, useState } from "react";
+import type { ApiError } from "./api";
+import type { ModelUse, Point } from "./types";
+
+export function Badge({ point }: { point: Pick<Point, "label" | "source"> }) {
+  const [symbol, word, look] =
+    point.source === "added_by_you"
+      ? ["✎", "Added by you", "border-ink bg-white text-ink"]
+      : {
+          confirmed: ["✓", "Confirmed", "border-ok bg-ok-bg text-ok"],
+          unclear: ["?", "Unclear", "border-ask bg-ask-bg text-ask"],
+          missing: ["!", "Missing", "border-gap bg-gap-bg text-gap"],
+        }[point.label];
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-sm font-semibold ${look}`}>
+      <span aria-hidden="true">{symbol}</span>
+      {word}
+    </span>
+  );
+}
+
+export function CopyButton({ text, children, say }: { text: string; children: ReactNode; say: (s: string) => void }) {
+  const [state, setState] = useState<"" | "copied" | "blocked">("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setState("copied");
+      say("Copied");
+      setTimeout(() => setState(""), 2500);
+    } catch {
+      setState("blocked");
+      say("Your browser blocked copying. The text is shown below, so you can copy it yourself.");
+    }
+  }
+  return (
+    <>
+      <button className="btn-main" onClick={copy}>{state === "copied" ? "✓ Copied" : children}</button>
+      {state === "blocked" && (
+        <textarea className="field mt-2 h-40" readOnly value={text} aria-label="Text to copy" onFocus={(e) => e.target.select()} />
+      )}
+    </>
+  );
+}
+
+export function ErrorBox({ error, retry }: { error: ApiError; retry: () => void }) {
+  return (
+    <div role="alert" className="card border-gap bg-gap-bg p-4">
+      <p className="font-semibold text-gap">{error.message}</p>
+      {error.vagueWords.length > 0 && (
+        <p className="mt-2">
+          Our own word check still works. It found words that need a question:{" "}
+          {error.vagueWords.map((v, i) => <span key={i}>{i > 0 && ", "}<mark className="quote">{v.word}</mark></span>)}.
+          Everything else is still to be confirmed.
+        </p>
+      )}
+      {error.retryable && <button className="btn-plain mt-3" onClick={retry}>Try again</button>}
+      {error.requestId && <p className="mt-2 text-sm text-soft">Reference: {error.requestId}</p>}
+    </div>
+  );
+}
+
+export function Working({ steps }: { steps: string[] }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setN((x) => Math.min(x + 1, steps.length - 1)), 3500);
+    return () => clearInterval(t);
+  }, [steps.length]);
+  return (
+    <p role="status" className="card flex items-center gap-3 p-4 font-semibold">
+      <span aria-hidden="true" className="working inline-block h-4 w-8 rounded-sm bg-marker" />
+      {steps[n]}
+    </p>
+  );
+}
+
+const nice = (model: string) =>
+  model.replace(/^claude-/, "").replace(/-(\d+)-(\d+).*$/, " $1.$2").replace(/^./, (c) => c.toUpperCase());
+
+export function AiWork({ calls }: { calls: ModelUse[] }) {
+  if (!calls.length) return null;
+  const total = calls.reduce((sum, c) => sum + c.input_tokens + c.output_tokens, 0);
+  return (
+    <details className="text-sm text-soft">
+      <summary className="min-h-6 cursor-pointer font-semibold">
+        How the AI worked: {calls.length} {calls.length === 1 ? "call" : "calls"}, {total.toLocaleString()} tokens
+      </summary>
+      <p className="mt-2">
+        The smallest Claude model answers first. A larger one is used only when our checks find a problem.
+      </p>
+      <ul className="mt-2 space-y-1">
+        {calls.map((c, i) => (
+          <li key={i}>
+            {c.job}: {nice(c.model)}, {(c.input_tokens + c.output_tokens).toLocaleString()} tokens
+            {c.result !== "used" && ` (${c.result.replace(/^ai_/, "").replace("_", " ")}, so not used)`}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

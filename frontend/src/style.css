@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #faf7ee;
+  --color-card: #fffefa;
+  --color-ink: #1d1b16;
+  --color-soft: #5b564a;
+  --color-line: #ddd6c4;
+  --color-marker: #ffe066;
+  --color-ok: #1a6b3c;
+  --color-ok-bg: #e2f3e7;
+  --color-ask: #8a4b00;
+  --color-ask-bg: #fff0d1;
+  --color-gap: #a1282c;
+  --color-gap-bg: #fde8e6;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+}
+
+@layer base {
+  body { @apply bg-paper text-ink font-sans antialiased; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+  h1, h2 { font-family: var(--font-serif); text-wrap: balance; }
+}
+
+@layer components {
+  .btn-main { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ink px-4 py-2 font-semibold bg-ink text-paper hover:bg-soft disabled:opacity-50; }
+  .btn-plain { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ink px-4 py-2 font-semibold bg-card text-ink hover:bg-marker/40 disabled:opacity-50; }
+  .btn-text { @apply inline-flex min-h-11 items-center rounded-md px-2 font-semibold underline underline-offset-4 enabled:hover:bg-marker/40 disabled:opacity-50; }
+  .card { @apply rounded-xl border border-line bg-card; }
+  .field { @apply w-full rounded-lg border border-soft bg-white p-3 text-base; }
+}
+
+/* The highlighter always means one thing: these are the client's exact words. */
+.quote { background: color-mix(in srgb, var(--color-marker) 45%, transparent); border-radius: 3px; padding: 1px 0; }
+.quote-on { background: var(--color-marker); box-shadow: 0 0 0 2px var(--color-ink); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .working { animation: working 1.4s ease-in-out infinite; }
+  @keyframes working { 50% { opacity: 0.35; } }
+}
