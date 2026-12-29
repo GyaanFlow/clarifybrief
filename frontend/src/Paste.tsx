@@ -96,13 +96,13 @@ function WhoIsWho({ people, busy, chosen }: { people: Person[]; busy: boolean; c
   const box = useRef<HTMLFieldSetElement>(null);
   useEffect(() => { box.current?.focus({ preventScroll: true }); box.current?.scrollIntoView({ block: "nearest" }); }, []);
   return (
-    <fieldset ref={box} tabIndex={-1} disabled={busy} className="rise mt-3 rounded-xl bg-paper p-4 outline-none">
+    <fieldset ref={box} tabIndex={-1} disabled={busy} className="rise mt-3 min-w-0 rounded-xl bg-paper p-4 outline-none">
       <legend className="sr-only">Which of these people is you or your team?</legend>
       <p aria-hidden="true" className="text-lg leading-snug font-semibold">This looks like a conversation. Which of these is you or your team?</p>
       <p className="mt-1 text-sm text-soft">Everyone else counts as the client. Your own words are never used as proof.</p>
       <div className="mt-3 grid gap-2">
         {people.map((p) => (
-          <label key={p.name} className="flex min-h-11 items-center gap-3 rounded-lg bg-card px-3 py-2">
+          <label key={p.name} className="flex min-h-11 min-w-0 items-center gap-3 rounded-lg bg-card px-3 py-2">
             <input type="checkbox" className="size-6 shrink-0 accent-ink" checked={me.includes(p.name)}
               onChange={(e) => setMe(e.target.checked ? [...me, p.name] : me.filter((x) => x !== p.name))} />
             <span className="min-w-0 flex-1">

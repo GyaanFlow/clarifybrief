@@ -66,6 +66,13 @@ Clients often send requests like this. The freelancer has to guess the rest, and
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screen-scope.png" alt="Scope Guard: a new deadline is marked Different, online ordering is New"><br><strong>Scope Guard:</strong> later requests, compared with the agreed brief.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screen-drafts.png" alt="The Your drafts page with the open draft and a saved one"><br><strong>Your drafts:</strong> one for each client, saved in the browser.</td>
+  </tr>
+</table>
+
 **On a phone,** the steps move to the bottom of the screen. The last picture is the page that the client opens from an answer link:
 
 <p align="center">
@@ -81,7 +88,7 @@ Clients often send requests like this. The freelancer has to guess the rest, and
   </tr>
 </table>
 
-These are real screens. The conversation is the app's saved example: an invented client, with answers recorded from the real AI. Select **See a finished example** on the first screen of [the live app][live] to open it yourself. [The demo script](docs/DEMO.md) is a five-minute tour.
+These are real screens with answers from the real AI. The clients are invented. To see a finished review without waiting, select **See a finished example** on the first screen of [the live app][live]. [The demo script](docs/DEMO.md) is a five-minute tour.
 
 ---
 
@@ -167,19 +174,17 @@ The smallest Claude model answers first, to save tokens. Our code looks for prob
 
 ## 📊 Measured, not promised
 
-We tested the real AI on 30 invented client messages, three times each, on 29 December 2026. These results are for the 10 messages that we kept aside and never tuned on:
+We tested the real AI on 60 invented client messages, at least three times each, on 29 December 2026. These results are only for messages that we kept aside and had not tuned on:
 
-| Check | Before the upgrade | After |
-| --- | :---: | :---: |
-| Clear facts are Confirmed | 97.4% | **98.3%** |
-| Nothing is wrongly Confirmed | 78.6% | **92.9%** |
-| Doubts are shown as Unclear | 80.0% | **86.7%** |
-| Missing subjects are right | **100%** | 98.8% |
-| Changes from a reply are right | **100%** | 94.4% |
-| Cost for each request | $0.0085 | **$0.0032** |
-| Slowest request | 16.2 s | **8.0 s** |
+| Kept aside | Clear facts Confirmed | Never wrongly Confirmed | Doubts shown as Unclear | Missing subjects right |
+| --- | :---: | :---: | :---: | :---: |
+| English, 10 messages | **98.3%** | **92.9%** | **100%** | **100%** |
+| Hindi and Hinglish, 4 messages | **97.6%** | **92.6%** | **100%** | **97.6%** |
+| Conversations, 3 | **100%** | **100%** | **100%** | **100%** |
 
-The set is small, and two results went down. [AI_QUALITY.md](docs/AI_QUALITY.md) has the method, the full numbers and the known mistakes.
+Scope Guard never called extra work "already agreed" on its 3 kept-aside messages, and 24 of its 27 verdicts were accepted. An English request costs about $0.003.
+
+The sets are small, so 100% does not mean free of errors. [AI_QUALITY.md](docs/AI_QUALITY.md) has the method, the full numbers and the known mistakes.
 
 ---
 

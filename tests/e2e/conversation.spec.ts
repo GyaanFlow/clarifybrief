@@ -28,6 +28,8 @@ test("only the client's side of a pasted chat is proof", async ({ page }) => {
   await page.getByRole("button", { name: "Check this message" }).click();
   const me = page.getByRole("checkbox", { name: /Gaurav/ });
   await expect(me).toBeVisible();
+  // A fieldset is as wide as its longest line unless told otherwise, which made a phone scroll sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await shot(page, "9-who-is-who");
   const go = page.getByRole("button", { name: "Check this conversation" });
   await page.getByRole("checkbox", { name: /Priya/ }).check();
