@@ -35,7 +35,8 @@ flowchart LR
 4. The rules check every quote, number and date, and decide the label. An invented quote is rejected and counted.
 5. A second Claude call checks whether each quote really means the point. It can lower a label, but never raise one.
 6. The rules add what is missing from a fixed list, whatever the AI says.
-7. The questions are made from the Unclear and Missing points.
+7. Client words that no point covers are listed as "Not used yet", so that nothing is dropped without a warning.
+8. The questions are made from the Unclear and Missing points.
 
 A client's reply follows the same path. Each change must quote the reply, and the user accepts or rejects it.
 

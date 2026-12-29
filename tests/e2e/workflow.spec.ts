@@ -194,3 +194,44 @@ test("highlights work with the keyboard", async ({ page }) => {
     await expect(quote).toHaveAttribute("aria-pressed", "true");
   }
 });
+
+test("words that no point covers can be asked, added or ignored", async ({ page }) => {
+  await analyse(page);
+  const heading = page.getByRole("heading", { name: "Not used yet" });
+  await expect(heading).toBeVisible();
+  await page.getByRole("button", { name: "Ignore: gallery" }).click();
+  await expect(page.getByText("You have dealt with every leftover word.")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await shot(page, "2b-unused");
+  await page.getByRole("button", { name: "Ask about it: gallery" }).click();
+  await expect(heading).toBeFocused();
+
+  await step(page, "Questions");
+  const asked = page.getByText("You wrote “gallery”. Should this be part of the project?");
+  await expect(asked).toBeVisible();
+  await page.getByRole("button", { name: "Remove question: What budget range do you have in mind?" }).click();
+  await page.getByRole("button", { name: "Run the Builder Test" }).click();
+  await expect(page.getByRole("button", { name: "Run it again" })).toBeVisible();
+  await expect(asked).toBeVisible();
+  await expect(page.getByText("What budget range")).toHaveCount(0);
+
+  await step(page, "Paste");
+  await page.getByRole("button", { name: "Check this message" }).click();
+  await page.getByRole("button", { name: "Add to brief: gallery" }).click();
+  await step(page, "Brief");
+  await expect(page.getByRole("listitem").filter({ hasText: "gallery" })).toContainText("Added by you");
+});
+
+test("a draft saved by an older version still opens", async ({ page }) => {
+  await analyse(page);
+  await page.evaluate(() => {
+    const draft = JSON.parse(localStorage.getItem("clarifybrief-draft-1")!);
+    for (const key of ["unused", "sent", "dropped"]) delete draft[key];
+    delete draft.analysis.unused;
+    localStorage.setItem("clarifybrief-draft-1", JSON.stringify(draft));
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
+  await step(page, "Questions");
+  await expect(page.getByRole("button", { name: "Copy 5 questions" })).toBeVisible();
+});

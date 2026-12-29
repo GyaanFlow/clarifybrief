@@ -46,6 +46,17 @@ HEDGES = re.compile(
 NEGATION = re.compile(r"\b(?:no|not|without|never|nor|neither|cannot|except|avoid|skip|\w+n['\u2019]t|dont|wont)\b", re.I)
 
 
+# Words that carry no request on their own. They are trimmed only from the ends of a leftover part.
+FILLER = frozenset(
+    """a an the this that these those there here it its i i'm i'd i'll i've me my we we're we'd we'll we've us our you
+    your you're he she they them their hi hii hello hey dear sir madam ma'am team thanks thank thankyou thx regards best
+    kind cheers sincerely please pls kindly ok okay yes yeah well so just really very basically actually also and but or
+    plus then as if of for to in on at by with from about into is are was were be been am do does did has have had can
+    could will would shall should may must need needs want wants like looking get got let make know hope hoping much
+    some any etc too now today call reach""".split()
+)
+
+
 def find_vague(text: str) -> list[VagueWord]:
     skip = [m.span() for m in _NOT_VAGUE_HERE.finditer(text)]
     found: list[VagueWord] = []

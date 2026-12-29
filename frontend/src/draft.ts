@@ -1,4 +1,4 @@
-import type { Analysis, BuilderTest, Point, Proposal, Question } from "./types";
+import type { Analysis, BuilderTest, Kind, Point, Proposal, Question, Span } from "./types";
 import { CATEGORY_NAME } from "./types";
 
 export const STEPS = ["Paste", "Review", "Brief", "Questions", "Reply"] as const;
@@ -13,6 +13,8 @@ export interface Draft {
   points: Point[];
   questions: Question[];
   sent: Question[]; // As the client received them, so that "2. Yes" keeps its meaning after other answers are accepted.
+  unused: Span[]; // Client words that no point covers, and that the visitor has not dealt with.
+  dropped: string[]; // Questions the visitor removed, so that the Builder Test does not bring them back.
   showAll: boolean;
   ticked: string[];
   builder: BuilderTest | null;
@@ -22,7 +24,7 @@ export interface Draft {
 }
 
 export const EMPTY: Draft = {
-  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], showAll: false, ticked: [],
+  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], dropped: [], showAll: false, ticked: [],
   builder: null, reply: "", proposals: null, replyRejected: 0,
 };
 
@@ -56,6 +58,12 @@ export const sections = (points: Point[]) => ({
   open: points.filter((p) => !settled(p)),
 });
 
+/** A line from the visitor. It is always marked "Added by you", never as the client's words. */
+export const addedPoint = (statement: string, kind: Kind): Point => ({
+  id: `you-${Date.now()}`, category: "other", kind, statement, quote: null, spans: [], label: "confirmed",
+  source: "added_by_you", reason: null,
+});
+
 export function edited(p: Point, statement: string): Point {
   const builds = p.label === "missing" && (p.category === "pages" || p.category === "features");
   return {
@@ -64,11 +72,23 @@ export function edited(p: Point, statement: string): Point {
   };
 }
 
+/** A question that the visitor made from the client's unused words. */
+export const askAbout = (words: string, { start }: Span): Question => ({
+  id: `q-unused-${start}`, text: `You wrote “${words}”. Should this be part of the project?`,
+  options: ["Yes", "No", "Not decided yet"], why: "No point in the brief covers these words.", priority: 95, from_builder_test: false,
+});
+const isOurs = (q: Question) => q.id.startsWith("q-unused-");
+
+/** The Builder Test makes a new list. Keep what the visitor added, and leave out what the visitor removed. */
+export function mergeQuestions(fresh: Question[], d: Draft): Question[] {
+  return [...d.questions.filter(isOurs), ...fresh.filter((q) => !d.dropped.includes(q.id))].sort((a, b) => b.priority - a.priority);
+}
+
 /** Questions about a point disappear once that point is settled or removed. */
 export function stillOpen(questions: Question[], points: Point[]): Question[] {
   const open = new Set(points.filter((p) => !settled(p)).map((p) => `q-${p.id}`));
   return questions.filter((q) => {
-    if (q.from_builder_test) return true;
+    if (q.from_builder_test || isOurs(q)) return true;
     if (q.id.startsWith("q-conflict-")) {
       const category = q.id.slice("q-conflict-".length);
       return points.filter((p) => p.category === category && !settled(p)).length > 1;
