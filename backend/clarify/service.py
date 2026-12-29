@@ -8,8 +8,8 @@ from .builder import SIZES, compare
 from .models import (
     AnalyzeResponse, BuilderResponse, Label, ModelUse, Point, Proposal, Question, ReplyResponse, Source,
 )  # fmt: skip
-from .questions import merge, questions_for
-from .text import mask_contacts, sentence_around
+from .questions import is_about, merge, questions_for, repeated_in
+from .text import mask_contacts, sentence_around, without_list_numbers
 from .words import find_vague
 
 NOT_SUPPORTED = "A second check found that the client's words do not fully prove this point."
@@ -65,12 +65,13 @@ async def analyze(claude: Claude, message: str) -> AnalyzeResponse:
     rules.mark_conflicts(points)
     quotes_found = len(points)
     rules.add_uncovered_vague_words(points, vague)
+    unused = rules.unused_parts(masked, points)
     points += rules.missing_points(points, message)
     notice = None
     if not extraction.in_english:
         notice = "This message does not look like English. ClarifyBrief is built for English, so check every point."
     return AnalyzeResponse(
-        points=points, vague_words=vague, questions=questions_for(points), quotes_found=quotes_found,
+        points=points, vague_words=vague, questions=questions_for(points), unused=unused, quotes_found=quotes_found,
         rejected=checked.rejected, meaning_checked=meaning_checked, notice=notice, ai_calls=trace,
     )  # fmt: skip
 
@@ -96,14 +97,20 @@ async def builder_test(claude: Claude, message: str, points: list[Point]) -> Bui
     return BuilderResponse(plans=shown, differences=differences, questions=merge(points, questions), ai_calls=trace)
 
 
+def _is_bare(quote: str, q: Question) -> bool:
+    words = " ".join(without_list_numbers(quote).split()).strip(" .!,").lower()
+    return len(words.split()) <= 3 or words in (o.lower() for o in q.options)
+
+
 async def read_reply(
     claude: Claude, message: str, points: list[Point], questions: list[Question], reply: str
 ) -> ReplyResponse:
     masked = mask_contacts(reply)
+    repeated = repeated_in(masked, questions)
     trace: list[ModelUse] = []
     answer = await claude.read_reply(
         mask_contacts(message), points, questions, masked, trace,
-        lambda a: quality.point_problems(masked, a.updates, look_for_gaps=False),
+        lambda a: quality.reply_problems(masked, a.updates, repeated),
     )  # fmt: skip
     known = {p.id: p for p in points}
 
@@ -111,13 +118,20 @@ async def read_reply(
     rejected = 0
     asked: dict[str, str] = {}
     for n, update in enumerate(answer.updates, 1):
-        checked = rules.check_points(masked, [update], original=reply, source=Source.reply, prefix=f"reply{n}-")
+        checked = rules.check_points(
+            masked, [update], original=reply, source=Source.reply, prefix=f"reply{n}-", repeated=repeated
+        )
         rejected += checked.rejected
         for after in checked.points:
             if update.question_number and 1 <= update.question_number <= len(questions):
                 q = questions[update.question_number - 1]
                 asked[after.id] = f"{q.text} Options: {' / '.join(q.options)}" if q.options else q.text
             before = known.get(update.target_id or "")
+            # "Yes" means nothing without its question, so show the question and never let it settle another point.
+            if after.id in asked and _is_bare(after.quote or "", q):
+                after.answer_to = q.text
+                if before and not is_about(q, before):
+                    before = None
             conflict = (
                 before is not None
                 and before.label == Label.confirmed

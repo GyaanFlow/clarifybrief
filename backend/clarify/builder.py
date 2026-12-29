@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from .models import AiModel, Difference, Kind, Label, Plan, Point, Question
+from .rules import answers_subject
 
 SIZES = {
     "smallest": "the smallest project that would still satisfy the client's words: only what is written, with no extras",
@@ -111,7 +112,7 @@ def compare(plans: dict[str, AiPlan], points: list[Point]) -> tuple[list[Plan], 
 
     pages = {size: plan.page_count for size, plan in plans.items()}
     if len(set(pages.values())) > 1:
-        known = any(p.category == "pages" and p.label == Label.confirmed and p.kind != Kind.exclusion for p in points)
+        known = any(p.category == "pages" and p.label == Label.confirmed and answers_subject(p) for p in points)
         differences.insert(
             0,
             Difference(

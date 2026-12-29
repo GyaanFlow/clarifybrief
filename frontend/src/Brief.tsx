@@ -1,20 +1,34 @@
-import { useState } from "react";
-import { type Draft, briefText, checklistText, edited, sections } from "./draft";
+import { type ReactNode, useState } from "react";
+import { downloadWord } from "./download";
+import { type Change, type Draft, addedPoint, briefText, checklistText, confirmText, edited, readiness, sections } from "./draft";
 import { CATEGORY_NAME, type Kind, type Point } from "./types";
-import { Badge, CopyButton } from "./ui";
+import { Badge, CopyButton, Quote } from "./ui";
 
-interface Props { draft: Draft; setPoints: (p: Point[]) => void; setTicked: (t: string[]) => void; say: (s: string) => void }
+interface Props {
+  draft: Draft;
+  setPoints: (p: Point[]) => void;
+  setTicked: (t: string[]) => void;
+  remove: (p: Point) => void;
+  undoBar: ReactNode;
+  say: (s: string) => void;
+}
 
-export function Brief({ draft, setPoints, setTicked, say }: Props) {
+export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Props) {
   const { points, ticked } = draft;
+  const [word, setWord] = useState<"" | "busy" | "failed">("");
   const s = sections(points);
+  async function saveWord() {
+    setWord("busy");
+    try {
+      await downloadWord(draft);
+      setWord("");
+      say("Word file downloaded");
+    } catch {
+      setWord("failed");
+    }
+  }
   const change = (p: Point, statement: string) => setPoints(points.map((x) => (x.id === p.id ? edited(p, statement) : x)));
-  const remove = (p: Point) => { setPoints(points.filter((x) => x.id !== p.id)); say(`Removed: ${p.statement}`); };
-  const add = (kind: Kind) => (statement: string) =>
-    setPoints([...points, {
-      id: `you-${Date.now()}`, category: "other", kind, statement, quote: null, spans: [], label: "confirmed",
-      source: "added_by_you", reason: null,
-    }]);
+  const add = (kind: Kind) => (statement: string) => setPoints([...points, addedPoint(statement, kind)]);
   const row = (p: Point) => <Row key={p.id} point={p} change={change} remove={remove} />;
 
   return (
@@ -26,8 +40,14 @@ export function Brief({ draft, setPoints, setTicked, say }: Props) {
       <div className="mt-4 flex flex-wrap gap-3">
         <CopyButton text={briefText(points)} say={say}>Copy brief</CopyButton>
         <CopyButton text={checklistText(points, ticked)} say={say}>Copy checklist</CopyButton>
+        <CopyButton text={confirmText(points)} say={say} plain>Copy message to confirm</CopyButton>
+        <button className="btn-plain" onClick={() => window.print()}>Print or save as PDF</button>
+        <button className="btn-plain" onClick={saveWord} disabled={word === "busy"}>{word === "busy" ? "Making the file…" : "Download Word file"}</button>
       </div>
+      {word === "failed" && <p role="alert" className="mt-2 font-semibold text-gap">The Word file could not be made. Try again, or copy the brief instead.</p>}
 
+      <Ready points={points} />
+      {undoBar}
       <Group title="Goal" empty="The goal is to be confirmed.">{s.goal.map(row)}</Group>
       <Group title="Deliverables checklist" empty="Nothing is confirmed yet." add={add("deliverable")}>
         {s.deliverables.map((p) => (
@@ -39,11 +59,53 @@ export function Brief({ draft, setPoints, setTicked, say }: Props) {
       <Group title="From the client" empty="Nothing is confirmed yet." add={add("client_task")}>{s.client.map(row)}</Group>
       <Group title="Not included" empty="The client did not rule anything out." add={add("exclusion")}>{s.excluded.map(row)}</Group>
       <Group title="To be confirmed" empty="Nothing is open.">{s.open.map(row)}</Group>
+      {draft.changes.length > 0 && <Changes list={draft.changes} />}
     </section>
   );
 }
 
-function Group({ title, empty, add, children }: { title: string; empty: string; add?: (s: string) => void; children: React.ReactNode[] }) {
+function Ready({ points }: { points: Point[] }) {
+  const list = readiness(points);
+  if (!list.length) return null;
+  const clear = list.filter((x) => x.clear).length;
+  return (
+    <section className="card mt-6 p-4" aria-labelledby="ready-title">
+      <h2 id="ready-title" className="text-xl font-bold">Ready to start?</h2>
+      <p className="mt-1">
+        {clear === list.length ? "Every essential is clear. Ask your client to confirm the brief before you start."
+          : <><strong>{clear} of {list.length}</strong> essentials are clear. Settle the others before you agree on a price or a date.</>}
+      </p>
+      <ul className="mt-3 flex flex-wrap gap-2">
+        {list.map((x) => (
+          <li key={x.category} className={`rounded-full border px-2 py-0.5 text-sm font-semibold ${x.clear ? "border-ok bg-ok-bg text-ok" : "border-ask bg-ask-bg text-ask"}`}>
+            <span aria-hidden="true">{x.clear ? "✓" : "?"} </span>{CATEGORY_NAME[x.category]}<span className="sr-only">{x.clear ? ": clear" : ": still open"}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Kept even when a line is edited later, because it records what the client's replies changed. */
+function Changes({ list }: { list: Change[] }) {
+  return (
+    <section className="mt-8" aria-labelledby="changes-title">
+      <h2 id="changes-title" className="border-b border-line pb-1 text-xl font-bold">What the client's replies changed</h2>
+      <ol className="divide-y divide-line">
+        {list.map((c, i) => (
+          <li key={i} className="py-3 break-words">
+            <span className="block text-sm text-soft">{CATEGORY_NAME[c.category]}</span>
+            {c.before ? <><del>{c.before}</del><span className="sr-only"> changed to </span><span aria-hidden="true"> → </span></> : "New: "}
+            <ins className="font-semibold no-underline">{c.after}</ins>
+            {c.quote && <span className="mt-1 block text-sm"><Quote of={c} /></span>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Group({ title, empty, add, children }: { title: string; empty: string; add?: (s: string) => void; children: ReactNode[] }) {
   const [text, setText] = useState("");
   return (
     <section className="mt-8">
@@ -95,13 +157,13 @@ function Row({ point, change, remove, tick }: RowProps) {
           {open ? <><strong>{CATEGORY_NAME[point.category]}:</strong> to be confirmed</> : point.statement}
         </p>
         {open && <p className="text-sm break-words text-soft">{point.statement}</p>}
-        {point.quote && <p className="text-sm break-words"><span className="quote">“{point.quote}”</span></p>}
+        {point.quote && <p className="text-sm break-words"><Quote of={point} /></p>}
       </div>
       <Badge point={point} />
       <div>
         <button className="btn-text" onClick={() => setText(open ? "" : point.statement)}
           aria-label={`${open ? "Fill in" : "Edit"}: ${point.statement}`}>{open ? "Fill in" : "Edit"}</button>
-        <button className="btn-text" onClick={() => remove(point)} aria-label={`Remove: ${point.statement}`}>Remove</button>
+        <button id={`remove-${point.id}`} className="btn-text" onClick={() => remove(point)} aria-label={`Remove: ${point.statement}`}>Remove</button>
       </div>
     </li>
   );

@@ -1,8 +1,13 @@
 """Turns unclear and missing points into short questions that a non-technical client can answer."""
 
-from .builder import NOT_DECIDED
-from .models import Category, Label, Point, Question
+import re
+
+import re
+
+from .builder import DECISIONS, NOT_DECIDED
+from .models import Category, Label, Point, Question, Span
 from .rules import CONFLICT_REASON
+from .text import find_quote, mask_contacts
 
 # Priority, question, options.
 _MISSING: dict[Category, tuple[int, str, tuple[str, ...]]] = {
@@ -73,15 +78,52 @@ def questions_for(points: list[Point]) -> list[Question]:
     return sorted(questions.values(), key=lambda q: -q.priority)
 
 
+def repeated_in(reply: str, questions: list[Question]) -> list[Span]:
+    """Where a client's reply repeats our own words. Those words prove nothing about what the client wants."""
+    found: list[Span] = []
+    for q in questions:
+        text = mask_contacts(q.text)
+        # A client may keep only the last sentence of a question. Very short ones could be the client's own words.
+        parts = [p for p in re.split(r"(?<=[.?!])\s+", text) if len(p.split()) >= 4]
+        for part in {text, *parts}:
+            found += find_quote(reply, part)
+        if len(q.options) > 1:
+            # Only the whole list is ours. One option alone is an answer.
+            between = r"[^\w]*(?:[a-h]\))?[^\w]*"
+            listed = between.join(re.escape(mask_contacts(o)) for o in q.options)
+            found += [Span(start=m.start(), end=m.end()) for m in re.finditer(rf"(?:\ba\)\s*)?{listed}(?!\w)", reply, re.I)]
+    return found
+
+
+# Builder Test questions that ask the same as a question about a missing point.
+SAME_SUBJECT = {
+    "plan-writing_text": "q-missing-content",
+    "plan-photography": "q-missing-content",
+    "plan-domain_and_hosting": "q-missing-hosting",
+}
+
+
+def _asked_already(q: Question, points: list[Point], ids: set[str]) -> bool:
+    """"Maybe pay online" already has a question, so the plans must not ask about online payment again."""
+    if SAME_SUBJECT.get(q.id) in ids:
+        return True
+    decision = DECISIONS.get(q.id.removeprefix("plan-"))
+    return decision is not None and any(
+        p.label == Label.unclear and f"q-{p.id}" in ids and re.search(decision.answered_by, p.quote or "", re.I) for p in points
+    )
+
+
+def is_about(q: Question, point: Point) -> bool:
+    """Whether a bare answer to this question, such as "Yes", can settle this point."""
+    if q.id.startswith("q-conflict-"):
+        return q.id == f"q-conflict-{point.category}"
+    return f"q-{point.id}" in (q.id, SAME_SUBJECT.get(q.id))
+
+
 def merge(points: list[Point], from_plans: list[Question]) -> list[Question]:
     """One ranked list. A plan question is dropped when a point question already asks the same thing."""
     base = questions_for(points)
     texts = {q.text for q in base}
     ids = {q.id for q in base}
-    same_subject = {
-        "plan-writing_text": "q-missing-content",
-        "plan-photography": "q-missing-content",
-        "plan-domain_and_hosting": "q-missing-hosting",
-    }
-    extra = [q for q in from_plans if q.text not in texts and same_subject.get(q.id) not in ids]
+    extra = [q for q in from_plans if q.text not in texts and not _asked_already(q, points, ids)]
     return sorted([*base, *extra], key=lambda q: -q.priority)

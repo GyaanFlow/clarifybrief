@@ -195,3 +195,25 @@ def test_health_shows_which_commit_is_running(app, monkeypatch, name):
     assert app().get("/health").json()["version"] == "local"
     monkeypatch.setenv(name, "0123456789abcdef")
     assert app().get("/health").json()["version"] == "0123456"
+
+
+def test_a_bare_yes_settles_only_the_point_it_was_asked_about(app):
+    points = [
+        {"id": "missing-content", "category": "content", "statement": "Who provides the text and pictures", "label": "missing"},
+        {"id": "p1", "category": "features", "statement": "Online payment", "quote": "maybe pay online", "label": "unclear"},
+    ]
+    questions = [
+        {"id": "plan-client_can_edit", "text": "Do you want to change the text yourself?", "options": ["Yes", "No"], "from_builder_test": True},
+        {"id": "q-p1", "text": "You wrote “maybe pay online”. Is that part of it?", "options": ["Yes", "No"]},
+    ]  # fmt: skip
+    updates = [
+        pt("content", "The client edits the text", "1. Yes") | {"target_id": "missing-content", "question_number": 1},
+        pt("features", "Online payment", "2. Yes") | {"target_id": "p1", "question_number": 2},
+    ]
+    body = app(FakeAnthropic(reply={"updates": updates})).post(
+        "/reply", json={"message": BAKERY, "points": points, "questions": questions, "reply": "1. Yes\n2. Yes"}
+    ).json()  # fmt: skip
+    first, second = body["proposals"]
+    assert first["before"] is None
+    assert first["after"]["answer_to"] == questions[0]["text"]
+    assert second["before"]["id"] == "p1"

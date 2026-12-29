@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { ApiError } from "./api";
 import type { ModelUse, Point } from "./types";
 
@@ -19,9 +19,16 @@ export function Badge({ point }: { point: Pick<Point, "label" | "source"> }) {
   );
 }
 
-export function CopyButton({ text, children, say }: { text: string; children: ReactNode; say: (s: string) => void }) {
+/** The client's exact words. A bare "Yes" is shown with the question that it answers. */
+export const Quote = ({ of: { quote, answer_to } }: { of: { quote: string | null; answer_to?: string | null } }) =>
+  quote ? <><span className="quote">“{quote}”</span>{answer_to && <span className="text-soft"> in answer to: {answer_to}</span>}</> : null;
+
+interface CopyProps { text: string; children: ReactNode; say: (s: string) => void; copied?: () => void; plain?: boolean }
+
+export function CopyButton({ text, children, say, copied, plain }: CopyProps) {
   const [state, setState] = useState<"" | "copied" | "blocked">("");
   async function copy() {
+    copied?.(); // Also when copying is blocked, because the visitor then copies the text by hand.
     try {
       await navigator.clipboard.writeText(text);
       setState("copied");
@@ -34,7 +41,7 @@ export function CopyButton({ text, children, say }: { text: string; children: Re
   }
   return (
     <>
-      <button className="btn-main" onClick={copy}>{state === "copied" ? "✓ Copied" : children}</button>
+      <button className={plain ? "btn-plain" : "btn-main"} onClick={copy}>{state === "copied" ? "✓ Copied" : children}</button>
       {state === "blocked" && (
         <textarea className="field mt-2 h-40" readOnly value={text} aria-label="Text to copy" onFocus={(e) => e.target.select()} />
       )}
@@ -42,7 +49,21 @@ export function CopyButton({ text, children, say }: { text: string; children: Re
   );
 }
 
-export function ErrorBox({ error, retry }: { error: ApiError; retry: () => void }) {
+/** Stays until the next change or until it is closed. Timed pop-ups vanish before some people can reach them. */
+export function UndoBar({ what, undo, close }: { what: string; undo: () => void; close: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  // The button that was pressed is gone, so keyboard users continue here.
+  useEffect(() => button.current?.focus({ preventScroll: true }), []);
+  return (
+    <div className="sticky top-2 z-10 my-3 flex items-center gap-2 rounded-lg border border-ink bg-card py-1 pr-1 pl-3 shadow-md">
+      <p className="min-w-0 flex-1 truncate">Removed: {what}</p>
+      <button ref={button} className="btn-text" onClick={undo}>Undo</button>
+      <button className="btn-text" onClick={close} aria-label="Close this message">✕</button>
+    </div>
+  );
+}
+
+export function ErrorBox({ error, retry, openExample }: { error: ApiError; retry: () => void; openExample?: () => void }) {
   return (
     <div role="alert" className="card border-gap bg-gap-bg p-4">
       <p className="font-semibold text-gap">{error.message}</p>
@@ -53,7 +74,10 @@ export function ErrorBox({ error, retry }: { error: ApiError; retry: () => void 
           Everything else is still to be confirmed.
         </p>
       )}
-      {error.retryable && <button className="btn-plain mt-3" onClick={retry}>Try again</button>}
+      <div className="flex flex-wrap gap-3">
+        {error.retryable && <button className="btn-plain mt-3" onClick={retry}>Try again</button>}
+        {openExample && <button className="btn-plain mt-3" onClick={openExample}>See a finished example</button>}
+      </div>
       {error.requestId && <p className="mt-2 text-sm text-soft">Reference: {error.requestId}</p>}
     </div>
   );

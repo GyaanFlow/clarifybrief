@@ -26,6 +26,8 @@ The main rule: **the AI may suggest, but only our code can mark a point Confirme
 - **Easy-to-answer questions.** At most five show first, in plain words, with options such as "Not decided yet".
 - **Reply Loop.** Each change from the client's reply must quote that reply and pass the same checks. A contradiction is shown, never decided for you.
 
+Want to look around first? **See a finished example** on the first screen opens a real, dated recording that needs no AI. [docs/DEMO.md](docs/DEMO.md) is a five-minute tour.
+
 ## How a label is decided
 
 Code in [`backend/clarify/rules.py`](backend/clarify/rules.py) checks every suggestion:
@@ -33,9 +35,10 @@ Code in [`backend/clarify/rules.py`](backend/clarify/rules.py) checks every sugg
 1. The quote must be in the message. Only letter case, spaces, and quote mark and dash styles are ignored.
 2. Every number, date and currency in the point must be in the quote.
 3. Vague words ("modern", "ASAP") and doubt words ("maybe", "around") make a point Unclear.
-4. "No blog" is saved as not included, never as a task.
-5. Two different deadlines or budgets are both Unclear.
-6. A second AI check can lower a label, but never raise one.
+4. The rest of the sentence counts too. "5-7 pages", "a blog if there is time" and "our old site had a blog" are Unclear.
+5. "No blog" is saved as not included, never as a task.
+6. Two different deadlines or budgets are both Unclear.
+7. A second AI check can lower a label, but never raise one.
 
 A fixed list then finds what is Missing, whatever the AI says.
 
@@ -75,7 +78,7 @@ npm run test:e2e
 
 ## Put it online
 
-The [`Dockerfile`](Dockerfile) builds one service that serves both the website and the API. Follow [the deployment guide](docs/DEPLOYMENT.md) for Render or Railway.
+On Render, the website and the backend are two services, set up by [`render.yaml`](render.yaml). The [`Dockerfile`](Dockerfile) builds one image with both, for Railway or your own computer. Follow [the deployment guide](docs/DEPLOYMENT.md) for Render or Railway.
 
 ## Documentation
 
@@ -93,7 +96,7 @@ The [`Dockerfile`](Dockerfile) builds one service that serves both the website a
 
 | Part | Tools |
 | --- | --- |
-| Website | React, TypeScript, Vite, Tailwind CSS |
+| Website | React, TypeScript, Vite, Tailwind CSS, and docx for the Word file |
 | Backend | Python, FastAPI, Pydantic, Uvicorn |
 | AI | Claude API and the Anthropic Python library |
 | Tests | pytest, Playwright, GitHub Actions |

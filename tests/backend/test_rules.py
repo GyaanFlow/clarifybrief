@@ -1,7 +1,9 @@
 import pytest
-from clarify.models import AiPoint, Category, Label
+from clarify.models import AiPoint, Category, Label, Question
+from clarify.questions import merge, repeated_in
 from clarify.rules import (
     CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in,
+    unused_parts, value_of,
 )  # fmt: skip
 from clarify.text import find_quote, mask_contacts
 from clarify.words import find_vague
@@ -149,3 +151,166 @@ def test_contacts_are_hidden_without_moving_text():
 def test_numbers():
     assert numbers_in("50k") == numbers_in("50,000") == {50000.0}
     assert numbers_in("two pages by the 20th") == {2.0, 20.0}
+
+
+STYLE = Question(id="q-p2", text="You wrote “modern”. Can you send links to two examples whose style you like?")
+GALLERY = Question(id="plan-gallery", text="Do you want a photo gallery?", options=["Yes", "No", "Not decided yet"])
+
+
+def from_reply(reply, statement, quote, questions=(), category="features"):
+    checked = check_points(
+        reply, [AiPoint(category=category, statement=statement, quote=quote, kind="detail")], source="reply",
+        repeated=repeated_in(reply, list(questions)),
+    )  # fmt: skip
+    return checked.points[0].label if checked.points else "rejected"
+
+
+@pytest.mark.parametrize(
+    ("reply", "statement", "quote"),
+    [
+        ("1. You wrote \"modern\". Can you send links to two examples whose style you like?\nLater", "Two examples",
+         "two examples whose style you like"),
+        ("Can you send links to two examples whose style you like? Later", "Two examples", "two examples"),
+        ("2. Do you want a photo gallery?\n   a) Yes\n   b) No\n   c) Not decided yet", "A gallery", "2. Do you want a photo gallery?"),
+        ("2. Do you want a photo gallery?\n   a) Yes\n   b) No\n   c) Not decided yet", "A gallery", "a) Yes"),
+        ("2. Do you want a photo gallery? Yes / No / Not decided yet", "A gallery", "Yes"),
+        ("2.\n3. ok", "A gallery", "2."),
+    ],
+)  # fmt: skip
+def test_our_own_question_is_not_the_clients_word(reply, statement, quote):
+    assert from_reply(reply, statement, quote, [STYLE, GALLERY]) == "rejected"
+
+
+@pytest.mark.parametrize(
+    ("reply", "statement", "quote"),
+    [
+        ("2. Do you want a photo gallery?\nYes", "A photo gallery", "Yes"),
+        ("2. Do you want a photo gallery? Yes please", "A photo gallery", "Do you want a photo gallery? Yes please"),
+        ("2. Yes", "A photo gallery", "2. Yes"),
+        ("1. Rs 50,000", "The budget is Rs 50,000", "1. Rs 50,000"),
+        ("1. 12 pages", "There are 12 pages", "1. 12 pages"),
+        ("We need 3 pages", "There are 3 pages", "3 pages"),
+    ],
+)
+def test_real_answers_still_count(reply, statement, quote):
+    assert from_reply(reply, statement, quote, [STYLE, GALLERY]) == Label.confirmed
+
+
+@pytest.mark.parametrize("quote", ["3. Yes", "3) Yes", "Q3. Yes", "3: Yes"])
+def test_a_list_number_is_not_a_fact(quote):
+    assert from_reply(quote, "There are 3 editor accounts", quote) == Label.unclear
+
+
+def test_a_list_number_does_not_make_a_conflict():
+    (point,) = check_points(
+        "2. by 20 March", [AiPoint(category="deadline", statement="By 20 March", quote="2. by 20 March", kind="detail")],
+        source="reply",
+    ).points  # fmt: skip
+    assert point.label == Label.confirmed
+    assert value_of(point) == value_of(label(BAKERY, "deadline", "By 20 March", "by 20 March"))
+
+
+def unused(text, *quotes):
+    points = check_points(text, [AiPoint(category="other", statement="x", quote=q, kind="detail") for q in quotes]).points
+    assert len(points) == len(quotes)
+    return [text[s.start : s.end] for s in unused_parts(text, points)]
+
+
+def test_unused_words_in_a_bakery_message():
+    quotes = ["modern website for our bakery", "by 20 March", "a menu page", "a contact form", "No blog", "I'll send the photos"]
+    assert unused(BAKERY, *quotes, "start ASAP") == ["gallery"]
+
+
+def test_unused_words_in_a_yoga_message():
+    text = (
+        "Hey! I run a yoga studio with 3 locations. Launch by 20 March, we go live on 5 April. Budget is 50k. People "
+        "should book classes and maybe pay online. Can you also do SEO? Same as my friend's site basically."
+    )
+    quotes = ["by 20 March", "go live on 5 April", "Budget is 50k", "book classes", "pay online", "Same as"]
+    assert unused(text, *quotes) == ["run a yoga studio with 3 locations", "SEO", "friend's site"]
+
+
+def test_unused_words_in_a_longer_email():
+    text = (
+        "Dear Asha,\n\nHope you are well. Our clinic needs a new website. Patients must see opening hours, and the logo "
+        "needs redoing. Budget: Rs 50,000.\n\nThanks,\nRavi"
+    )
+    found = unused(text, "clinic needs a new website", "Rs 50,000")
+    assert "logo needs redoing" in found and any("opening hours" in f for f in found)
+    assert not any("50,000" in f or "website" in f for f in found)
+
+
+def test_unused_words_keep_their_place_after_emoji_and_hidden_numbers():
+    text = mask_contacts("🥐🥐 We need a menu. Call +91 98765 43210. A gallery")
+    assert unused(text, "a menu") == ["gallery"]
+
+
+def test_a_fully_used_message_has_no_leftovers():
+    assert unused("We need a menu page, please. Thanks!", "a menu page") == []
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "statement", "quote"),
+    [
+        ("We need 5-7 pages.", "pages", "5 pages", "5-7 pages"),
+        ("Budget is between Rs 40,000 and Rs 60,000.", "budget", "Budget: Rs 40,000", "between Rs 40,000 and Rs 60,000"),
+        ("Finish by 20 March or 5 April.", "deadline", "Deadline: 20 March", "by 20 March"),
+        ("Launch after 20 March.", "deadline", "Deadline: 20 March", "20 March"),
+        ("Budget Rs 50000 is too much for us.", "budget", "Budget: Rs 50,000", "Budget Rs 50000"),
+        ("We want a blog or a news page.", "pages", "Blog", "a blog"),
+        ("If the budget allows, add a blog.", "pages", "Blog", "add a blog"),
+        ("Add a blog if there is time.", "pages", "Blog", "Add a blog"),
+        ("We need login, unless it costs extra.", "features", "Login", "login"),
+        ("A contact form instead of a shop.", "features", "Shop", "a shop"),
+        ("Our old site had a blog.", "pages", "Blog", "a blog"),
+        ("A blog would be nice.", "pages", "Blog", "A blog"),
+        ("I'd like a gallery in the future.", "pages", "Gallery", "a gallery"),
+        ("We don't want pop-ups, ads or a blog.", "pages", "Blog", "a blog"),
+        ("We don't want pop-ups, a blog or ads.", "pages", "Blog", "a blog"),
+    ],
+)
+def test_the_rest_of_the_sentence_can_change_a_quote(message, category, statement, quote):
+    kind = "detail" if category in ("budget", "deadline") else "deliverable"
+    assert label(message, category, statement, quote, kind).label == Label.unclear
+
+
+@pytest.mark.parametrize(
+    ("message", "category", "statement", "quote", "kind"),
+    [
+        ("Launch on 2027-03-20.", "deadline", "Deadline: 2027-03-20", "2027-03-20", "detail"),
+        ("We need 5 to 7 pages.", "pages", "5 to 7 pages", "5 to 7 pages", "deliverable"),
+        ("Visitors can pay by card or UPI.", "features", "Pay by card or UPI", "pay by card or UPI", "deliverable"),
+        ("We don't have a logo, but we need a gallery and a shop.", "pages", "Gallery", "a gallery", "deliverable"),
+        ("We need a gallery, and if you have questions call me.", "pages", "Gallery", "a gallery", "deliverable"),
+        ("Instead of a blog, we want a gallery.", "pages", "Gallery", "a gallery", "deliverable"),
+        ("Our old site was slow. We need a booking page.", "pages", "Booking page", "a booking page", "deliverable"),
+        ("I'll send the photos later.", "content", "The client sends the photos", "I'll send the photos", "client_task"),
+    ],
+)
+def test_plain_requests_stay_confirmed(message, category, statement, quote, kind):
+    assert label(message, category, statement, quote, kind).label == Label.confirmed
+
+
+def test_launch_and_go_live_dates_conflict():
+    text = "Launch by 20 March, we go live on 5 April. We can start on 1 March."
+    points = check_points(text, [
+        AiPoint(category="start_date", statement="Launch by 20 March", quote="Launch by 20 March", kind="detail"),
+        AiPoint(category="deadline", statement="Go live on 5 April", quote="go live on 5 April", kind="detail"),
+        AiPoint(category="start_date", statement="Start on 1 March", quote="start on 1 March", kind="detail"),
+    ]).points  # fmt: skip
+    mark_conflicts(points)
+    assert [p.category for p in points] == ["deadline", "deadline", "start_date"]
+    assert [p.reason for p in points] == [CONFLICT_REASON, CONFLICT_REASON, None]
+
+
+def test_a_number_of_products_does_not_answer_which_pages():
+    products = label("A shop with 25 products", "pages", "25 products", "25 products", "deliverable")
+    assert "pages" in {p.category for p in missing_points([products])}
+    pages = label("We need 5 pages", "pages", "5 pages", "5 pages", "deliverable")
+    assert "pages" not in {p.category for p in missing_points([pages])}
+
+
+def test_the_plans_do_not_ask_twice_about_an_unclear_point():
+    unclear = label("maybe pay online", "features", "Online payment", "maybe pay online", "deliverable")
+    plan = [Question(id=f"plan-{k}", text=k, from_builder_test=True) for k in ("online_payment", "gallery")]
+    assert [q.id for q in merge([unclear], plan)] == ["q-p1", "plan-gallery"]

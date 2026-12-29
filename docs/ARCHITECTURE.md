@@ -1,6 +1,6 @@
 # Architecture
 
-ClarifyBrief is one service. The Python backend answers API calls and also serves the built website, so there is one public link and one thing to deploy. There is no database.
+ClarifyBrief is a website and a Python backend. On Render they are two services, so the page opens at once while the free backend wakes up. The Docker image holds both, for your own computer or Railway. There is no database.
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,10 @@ flowchart LR
 | --- | --- |
 | `frontend/src/App.tsx` | Holds the draft and moves between the five steps |
 | `frontend/src/Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
-| `frontend/src/draft.ts` | Saves the draft in the browser |
+| `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
+| `frontend/src/download.tsx` | The printed brief and the Word file |
+| `frontend/src/example.ts`, `example.json` | The saved example, recorded by `scripts/record_example.py` |
+| `frontend/src/draft.ts` | Saves the draft in the browser, applies accepted changes, and works out which of the eight essentials are still open |
 | `backend/clarify/main.py` | Routes, limits, security headers and error messages |
 | `backend/clarify/service.py` | The three jobs: analyse, Builder Test and read a reply |
 | `backend/clarify/rules.py`, `words.py`, `text.py` | Find the quote, compare numbers and dates, spot vague words, decide the label, list what is missing |
@@ -35,9 +38,20 @@ flowchart LR
 4. The rules check every quote, number and date, and decide the label. An invented quote is rejected and counted.
 5. A second Claude call checks whether each quote really means the point. It can lower a label, but never raise one.
 6. The rules add what is missing from a fixed list, whatever the AI says.
-7. The questions are made from the Unclear and Missing points.
+7. Client words that no point covers are listed as "Not used yet", so that nothing is dropped without a warning.
+8. The questions are made from the Unclear and Missing points.
 
 A client's reply follows the same path. Each change must quote the reply, and the user accepts or rejects it.
+
+## Answer link
+
+**Copy answer link** packs the shown questions into the part of the address after `#`. Browsers do not send that part to a server, so nothing is stored and the page works while the backend sleeps. `link.ts` checks the size and shape of every link, because anyone can write one, and `Answer.tsx` shows everything as plain text. The client's answers contain only numbers and answers. The draft remembers which questions were sent, so "2. Yes" always means the same question.
+
+## Saved example
+
+**See a finished example** opens one invented conversation that was recorded from the real AI. It is part of the website, so it makes no network calls and works while the backend sleeps or the AI is at its limit. The date is always shown. The visitor's own draft is kept, and comes back when the example is closed.
+
+Never edit `example.json` by hand. If the data shapes or rules change, `tests/backend/test_example.py` fails, and the example must be recorded again with a real key: `python scripts/record_example.py`.
 
 ## Model ladder
 
@@ -48,7 +62,7 @@ The smallest model in `CLAUDE_MODELS` answers first. The next model is asked onl
 | Decision | Why | Cost |
 | --- | --- | --- |
 | Code decides the label, not the AI | A guess can never be shown as confirmed | Some true points are marked Unclear |
-| One service for website and API | One link, no cross-website setup | Both restart together |
+| Two services on Render | The page, the saved example and the answer link never wait for a sleeping server | The backend must allow the website's address |
 | No database or accounts | Client messages are never stored on our server | A draft stays in one browser |
 | Limits are kept in memory | No extra service to run | They reset on restart, and only work with one running copy |
 | A fixed list of 28 items for the Builder Test | Plans can be compared by code | Unusual projects have items that the list does not cover |

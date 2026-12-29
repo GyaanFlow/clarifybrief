@@ -1,4 +1,4 @@
-import type { Analysis, BuilderTest, Point, Proposal, Question } from "./types";
+import type { Analysis, BuilderTest, Category, Kind, Point, Proposal, Question, Span } from "./types";
 import { CATEGORY_NAME } from "./types";
 
 export const STEPS = ["Paste", "Review", "Brief", "Questions", "Reply"] as const;
@@ -12,17 +12,24 @@ export interface Draft {
   analysis: Analysis | null;
   points: Point[];
   questions: Question[];
+  sent: Question[]; // As the client received them, so that "2. Yes" keeps its meaning after other answers are accepted.
+  unused: Span[]; // Client words that no point covers, and that the visitor has not dealt with.
+  dropped: string[]; // Questions the visitor removed, so that the Builder Test does not bring them back.
   showAll: boolean;
   ticked: string[];
   builder: BuilderTest | null;
   reply: string;
   proposals: Proposal[] | null;
   replyRejected: number;
+  changes: Change[];
 }
 
+/** One accepted change from a client's reply. */
+export interface Change { category: Category; before: string | null; after: string; quote: string | null; answer_to?: string | null }
+
 export const EMPTY: Draft = {
-  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], showAll: false, ticked: [],
-  builder: null, reply: "", proposals: null, replyRejected: 0,
+  step: "Paste", text: "", message: "", analysis: null, points: [], questions: [], sent: [], unused: [], dropped: [], showAll: false, ticked: [],
+  builder: null, reply: "", proposals: null, replyRejected: 0, changes: [],
 };
 
 const KEY = "clarifybrief-draft-1";
@@ -55,6 +62,12 @@ export const sections = (points: Point[]) => ({
   open: points.filter((p) => !settled(p)),
 });
 
+/** A line from the visitor. It is always marked "Added by you", never as the client's words. */
+export const addedPoint = (statement: string, kind: Kind): Point => ({
+  id: `you-${Date.now()}`, category: "other", kind, statement, quote: null, spans: [], label: "confirmed",
+  source: "added_by_you", reason: null,
+});
+
 export function edited(p: Point, statement: string): Point {
   const builds = p.label === "missing" && (p.category === "pages" || p.category === "features");
   return {
@@ -63,11 +76,23 @@ export function edited(p: Point, statement: string): Point {
   };
 }
 
+/** A question that the visitor made from the client's unused words. */
+export const askAbout = (words: string, { start }: Span): Question => ({
+  id: `q-unused-${start}`, text: `You wrote “${words}”. Should this be part of the project?`,
+  options: ["Yes", "No", "Not decided yet"], why: "No point in the brief covers these words.", priority: 95, from_builder_test: false,
+});
+const isOurs = (q: Question) => q.id.startsWith("q-unused-");
+
+/** The Builder Test makes a new list. Keep what the visitor added, and leave out what the visitor removed. */
+export function mergeQuestions(fresh: Question[], d: Draft): Question[] {
+  return [...d.questions.filter(isOurs), ...fresh.filter((q) => !d.dropped.includes(q.id))].sort((a, b) => b.priority - a.priority);
+}
+
 /** Questions about a point disappear once that point is settled or removed. */
 export function stillOpen(questions: Question[], points: Point[]): Question[] {
   const open = new Set(points.filter((p) => !settled(p)).map((p) => `q-${p.id}`));
   return questions.filter((q) => {
-    if (q.from_builder_test) return true;
+    if (q.from_builder_test || isOurs(q)) return true;
     if (q.id.startsWith("q-conflict-")) {
       const category = q.id.slice("q-conflict-".length);
       return points.filter((p) => p.category === category && !settled(p)).length > 1;
@@ -78,8 +103,16 @@ export function stillOpen(questions: Question[], points: Point[]): Question[] {
 
 const ONE_VALUE = ["deadline", "start_date", "budget"];
 
-export function accept(points: Point[], { before, after }: Proposal): Point[] {
-  const at = before ? points.findIndex((p) => p.id === before.id) : -1;
+/** The point that a change replaces now. A second answer about one point is added, so that the first is not lost. */
+function replaced(points: Point[], { before, after }: Proposal): Point | undefined {
+  const now = before ? points.find((p) => p.id === before.id) : undefined;
+  return now?.source === "reply" && settled(now) && !ONE_VALUE.includes(after.category) ? undefined : now;
+}
+
+export function accept(points: Point[], change: Proposal): Point[] {
+  const { after } = change;
+  const now = replaced(points, change);
+  const at = now ? points.indexOf(now) : -1;
   const next = [...points];
   const id = at >= 0 ? points[at].id : `${after.id}-${points.length}`;
   if (at >= 0) next[at] = { ...after, id };
@@ -87,6 +120,27 @@ export function accept(points: Point[], { before, after }: Proposal): Point[] {
   if (after.label !== "confirmed" || !ONE_VALUE.includes(after.category)) return next;
   // A settled deadline or budget also settles the other open answers about it.
   return next.filter((p) => p.id === id || p.category !== after.category || settled(p));
+}
+
+/** Missing points have no answer yet, so the change starts from nothing. */
+export function changeOf(points: Point[], change: Proposal): Change {
+  const now = replaced(points, change);
+  const { category, statement, quote, answer_to } = change.after;
+  return { category, before: now && now.label !== "missing" ? now.statement : null, after: statement, quote, answer_to };
+}
+
+// The same subjects as REQUIRED in backend/clarify/rules.py.
+const ESSENTIALS: Category[] = ["pages", "features", "content", "deadline", "budget", "hosting", "approval", "done"];
+
+/**
+ * What must be clear before work starts. A subject with no point does not apply (a logo has no pages) or was removed
+ * by the visitor, so it is left out. One open point keeps the whole subject open.
+ */
+export function readiness(points: Point[]): { category: Category; clear: boolean }[] {
+  return ESSENTIALS.flatMap((category) => {
+    const about = points.filter((p) => p.category === category && p.kind !== "exclusion");
+    return about.length ? [{ category, clear: about.every(settled) }] : [];
+  });
 }
 
 const line = (p: Point) => {
@@ -105,6 +159,23 @@ export function briefText(points: Point[]): string {
     part("FROM THE CLIENT", s.client.map(line)),
     part("NOT INCLUDED", s.excluded.map(line)),
     part("TO BE CONFIRMED", s.open.map((p) => openLine(p))),
+  ].filter(Boolean).join("\n\n");
+}
+
+/** A friendly message that lets the client catch a mistake before the work starts. */
+export function confirmText(points: Point[]): string {
+  const s = sections(points);
+  const rows = (list: Point[]) => list.map((p) => `- ${p.statement}`);
+  const part = (title: string, list: string[]) => (list.length ? `${title}\n${list.join("\n")}` : "");
+  return [
+    "Hi! Before I start, please check that I understood you correctly.",
+    part("Goal:", rows(s.goal)),
+    part("I will make:", rows(s.deliverables)),
+    part("Details:", rows(s.details)),
+    part("You will provide:", rows(s.client)),
+    part("Not included:", rows(s.excluded)),
+    part("Still open:", [...new Set(s.open.map((p) => `- ${CATEGORY_NAME[p.category]}`))]),
+    "Is anything wrong or missing? Please reply with any changes.",
   ].filter(Boolean).join("\n\n");
 }
 

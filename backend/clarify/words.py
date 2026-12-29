@@ -46,6 +46,38 @@ HEDGES = re.compile(
 NEGATION = re.compile(r"\b(?:no|not|without|never|nor|neither|cannot|except|avoid|skip|\w+n['\u2019]t|dont|wont)\b", re.I)
 
 
+# The checks below look at the rest of the sentence, because a short quote can hide what the client really said.
+CONDITION = re.compile(
+    r"\b(?:unless|depending on|if (?:the |our |your )?(?:budget|price|cost|time)\b"
+    r"|if (?:there(?:['\u2019]s| is)|we have|you have) (?:enough |any |some )?(?:time|budget|money|room)"
+    r"|if it(?:['\u2019]s| is)? (?:not )?(?:too )?(?:costs?|cheap|possible|easy|expensive|affordable|free))\b[^,.;!?\n]{0,20}",
+    re.I,
+)
+LATER = re.compile(
+    r"\b(?:later(?: on)?|in (?:the )?future|eventually|some ?day|down the line|(?:in )?(?:phase|version) (?:2|two)"
+    r"|can wait|is optional|optionally)\b",
+    re.I,
+)
+AFTER_HEDGE = re.compile(r"^\W*(?:would|could|might|may) be (?:\w+ )?(?:nice|good|great|useful|helpful|a bonus)\b", re.I)
+REPLACED = re.compile(r"\b(?:instead of|rather than)\s+(?:[\w'-]+\s+){0,2}$", re.I)
+PAST = re.compile(
+    r"\b(?:used to|previously|(?:old|previous|last|current|existing) (?:web ?)?(?:site|page|app|shop|store|one) (?:had|has))\b",
+    re.I,
+)
+TOO_MUCH = re.compile(r"\b(?<!not )too (?:much|high|expensive)\b|\b(?:can(?:no|['\u2019])t|cannot) afford\b", re.I)
+NEW_CLAUSE = re.compile(r"\b(?:but|we|i|you|it|they|just|only|please|instead|should|must)\b|[:;]", re.I)
+
+# Words that carry no request on their own. They are trimmed only from the ends of a leftover part.
+FILLER = frozenset(
+    """a an the this that these those there here it its i i'm i'd i'll i've me my we we're we'd we'll we've us our you
+    your you're he she they them their hi hii hello hey dear sir madam ma'am team thanks thank thankyou thx regards best
+    kind cheers sincerely please pls kindly ok okay yes yeah well so just really very basically actually also and but or
+    plus then as if of for to in on at by with from about into is are was were be been am do does did has have had can
+    could will would shall should may must need needs want wants like looking get got let make know hope hoping much
+    some any etc too now today call reach""".split()
+)
+
+
 def find_vague(text: str) -> list[VagueWord]:
     skip = [m.span() for m in _NOT_VAGUE_HERE.finditer(text)]
     found: list[VagueWord] = []

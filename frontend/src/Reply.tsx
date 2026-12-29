@@ -1,10 +1,11 @@
 import type { ApiError } from "./api";
 import { type Draft, MAX } from "./draft";
 import { CATEGORY_NAME, type Point, type Proposal } from "./types";
-import { Badge, ErrorBox, Working } from "./ui";
+import { Badge, ErrorBox, Quote, Working } from "./ui";
 
 interface Props {
   draft: Draft;
+  example: boolean;
   busy: boolean;
   error: ApiError | null;
   meaningChecked: boolean;
@@ -14,15 +15,21 @@ interface Props {
   go: (s: Draft["step"]) => void;
 }
 
-export function Reply({ draft, busy, error, meaningChecked, setReply, submit, decide, go }: Props) {
+export function Reply({ draft, example, busy, error, meaningChecked, setReply, submit, decide, go }: Props) {
   const { reply, proposals } = draft;
   const over = reply.length > MAX;
   return (
     <section aria-labelledby="reply-title" className="mx-auto max-w-3xl">
       <h1 id="reply-title" className="text-3xl font-bold">Update the brief from the reply</h1>
       <p className="mt-2 text-soft">Paste what your client answered. Nothing changes until you accept it.</p>
+      {draft.sent.length > 0 && (
+        <details className="card mt-4 px-4 py-2">
+          <summary className="min-h-6 cursor-pointer font-semibold">Questions you sent ({draft.sent.length})</summary>
+          <ol className="mt-2 space-y-1">{draft.sent.map((q, i) => <li key={q.id} className="break-words">{i + 1}. {q.text}</li>)}</ol>
+        </details>
+      )}
       <label htmlFor="reply" className="mt-6 block font-semibold">Your client's reply</label>
-      <textarea id="reply" className="field mt-2 h-40 resize-y" value={reply} disabled={busy}
+      <textarea id="reply" className="field mt-2 h-40 resize-y" value={reply} disabled={busy} readOnly={example}
         onChange={(e) => setReply(e.target.value)} placeholder="For example: Budget is $900. My sister approves everything." />
       <p className={`mt-1 text-sm ${over ? "font-semibold text-gap" : "text-soft"}`}>
         {reply.length.toLocaleString()} of {MAX.toLocaleString()} characters
@@ -80,7 +87,7 @@ function Side({ title, point }: { title: string; point: Point | null }) {
         <>
           <p className="mt-1 mb-2 font-semibold break-words">{point.statement}</p>
           <Badge point={point} />
-          {point.quote && <p className="mt-2 text-sm break-words"><span className="quote">“{point.quote}”</span></p>}
+          {point.quote && <p className="mt-2 text-sm break-words"><Quote of={point} /></p>}
           {point.label === "unclear" && point.reason && <p className="mt-1 text-sm text-ask">{point.reason}</p>}
         </>
       ) : <p className="mt-1">Not in the brief yet</p>}

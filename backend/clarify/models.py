@@ -103,6 +103,7 @@ class Point(BaseModel):
     label: Label
     source: Source = Source.request
     reason: str | None = Field(default=None, max_length=500)
+    answer_to: str | None = Field(default=None, max_length=600)  # The question, when the quote is only a short answer.
 
 
 class VagueWord(BaseModel):
@@ -140,6 +141,7 @@ class AnalyzeResponse(BaseModel):
     points: list[Point]
     vague_words: list[VagueWord]
     questions: list[Question]
+    unused: list[Span] = Field(default_factory=list)  # Client words that no point covers.
     quotes_found: int
     rejected: int
     meaning_checked: bool

@@ -4,8 +4,10 @@ import re
 from dataclasses import dataclass, field
 
 from .models import AiPoint, Category, Kind, Label, Point, Source, Span, VagueWord
-from .text import find_quote, sentence_around, words_before
-from .words import HEDGES, NEGATION, find_vague
+from .text import around, find_quote, sentence_around, without_list_numbers, words_before
+from .words import (
+    AFTER_HEDGE, CONDITION, FILLER, HEDGES, LATER, NEGATION, NEW_CLAUSE, PAST, REPLACED, TOO_MUCH, find_vague,
+)  # fmt: skip
 
 # ---- Numbers and dates ----
 
@@ -98,8 +100,66 @@ NOT_IN_WORDS = "A number, date or currency in this point is not in the client's 
 _LOOSE_COMPARISON = re.compile(r"\b(?:same as|similar to|something like|just like)\b", re.I)
 
 
-def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> str | None:
+_AMOUNT = r"(?:rs\.?|inr|[$€£₹])?\s*\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|thousand|st|nd|rd|th)?\b"
+_END = rf"{_AMOUNT}(?:\s*(?:of\s+)?{_MONTH.pattern})?"
+_RANGE = re.compile(
+    rf"(?<![\d/.,-])(?:between\s+{_END}\s*and|{_END}\s*(?P<join>[-\u2013\u2014]|to|or))\s*{_END}(?![\d/]|-\d)", re.I
+)
+_OR_BEFORE = re.compile(r"\bor\s+(?:an?\s+|the\s+)?$", re.I)
+_OR_AFTER = re.compile(r"^\s*,?\s*or\b(?!\s+so\b)", re.I)
+_AFTER_DATE = re.compile(r"\b(?:after|not before|no earlier than)\s+(?:the\s+)?$", re.I)
+
+
+def _in_negated_list(before: str, after: str) -> bool:
+    """"We don't want pop-ups, ads or a blog" rules out all three, although commas stand between them."""
+    found = list(NEGATION.finditer(before))
+    if not found:
+        return False
+    between = before[found[-1].end() :]
+    return not NEW_CLAUSE.search(between) and bool(re.search(r"\bn?or\b", between + re.split(r"[.,;]", after)[0], re.I))
+
+
+def _changed_by_sentence(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> str | None:
+    """A true quote can still be half of the story, so read the rest of its sentence too."""
+    said = numbers_in(point.statement)
+    for span in spans:
+        quote = text[span.start : span.end]
+        before, after, clause_after = around(text, span)
+        sentence = before + quote + after
+
+        if kind != Kind.exclusion and not NEGATION.search(quote) and _in_negated_list(before, after):
+            return "The client seems to rule this out in the same sentence."
+        for m in _RANGE.finditer(sentence):
+            given = numbers_in(m.group())
+            if said & given and ((m["join"] or "").lower() == "or" or not given <= said):
+                return f"“{m.group().strip()}” is a range or a choice, not one answer."
+        if condition := CONDITION.search(sentence):
+            return f"“{condition.group().strip()}” means that this depends on something."
+        if hedge := AFTER_HEDGE.search(clause_after):
+            return f"“{hedge.group().strip()}” shows that the client has not decided."
+        if REPLACED.search(before):
+            return "The client seems to want something else in place of this."
+        if point.category == Category.budget and TOO_MUCH.search(sentence):
+            return "The client may be saying that this amount is too high."
+        if point.category == Category.deadline and any(
+            _AFTER_DATE.search(sentence[: len(before) + m.start()]) for m in re.finditer(r"\d+", quote)
+        ):
+            return "This is a date to wait for, not a date to finish by."
+        if kind == Kind.deliverable:
+            if later := LATER.search(words_before(text, span) + quote + clause_after):
+                return f"“{later.group()}” shows that this may not be part of the first version."
+            if PAST.search(before):
+                return "The client may be describing what they already have or had."
+            half = re.search(r"\bor\b", quote, re.I) and not re.search(r"\bor\b", point.statement, re.I)
+            if half or _OR_BEFORE.search(before) or _OR_AFTER.search(after):
+                return "The client named a choice here and has not picked one."
+    return None
+
+
+def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_reply: bool) -> str | None:
     quote = text[spans[0].start : spans[0].end]
+    if in_reply:
+        quote = without_list_numbers(quote)
     before = [words_before(text, s) for s in spans]
 
     if not _numbers_match(point.statement, quote):
@@ -108,6 +168,9 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> st
     hedge = HEDGES.search(quote) or next((m for b in before if (m := HEDGES.search(b))), None)
     if hedge:
         return f"“{hedge.group()}” shows that the client has not decided."
+
+    if reason := _changed_by_sentence(without_list_numbers(text) if in_reply else text, point, spans, kind):
+        return reason
 
     # A vague word matters when the point repeats it, or when the point is about that very subject.
     for vague in find_vague(quote):
@@ -137,6 +200,8 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> st
     return None
 
 
+_FINISH = re.compile(r"\b(?:launch\w*|(?:go|goes|going) live|live (?:on|by)|finish\w*|ready|deliver\w*|complet\w*)\b", re.I)
+_START = re.compile(r"\b(?:start|begin|kick ?off|commence)\w*\b", re.I)
 _NEVER_BUILT = {Category.audience, Category.style, Category.start_date, Category.deadline, Category.budget,
                 Category.approval, Category.done}  # fmt: skip
 
@@ -147,13 +212,29 @@ class Checked:
     rejected: int = 0
 
 
+def _own_words(text: str, span: Span, repeated: list[Span]) -> bool:
+    """False when a quote from a reply holds only our own repeated question, or only a list number."""
+    chars = list(without_list_numbers(text[span.start : span.end]))
+    for r in repeated:
+        for i in range(max(r.start, span.start), min(r.end, span.end)):
+            chars[i - span.start] = " "
+    return any(c.isalnum() for c in chars)
+
+
 def check_points(
-    text: str, ai_points: list[AiPoint], *, original: str | None = None, source: Source = Source.request, prefix: str = "p"
-) -> Checked:
-    """Label each suggestion. `text` is what the AI saw; `original` has contact details still visible."""
+    text: str, ai_points: list[AiPoint], *, original: str | None = None, source: Source = Source.request,
+    prefix: str = "p", repeated: list[Span] | None = None,
+) -> Checked:  # fmt: skip
+    """Label each suggestion. `text` is what the AI saw; `original` has contact details still visible.
+
+    `repeated` marks the parts of a reply that only repeat the questions we sent.
+    """
+    in_reply = source == Source.reply
     result = Checked()
     for n, ai_point in enumerate(ai_points, 1):
         spans = find_quote(text, ai_point.quote)
+        if in_reply:
+            spans = [s for s in spans if _own_words(text, s, repeated or [])]
         if not spans or not ai_point.statement.strip():
             result.rejected += 1
             continue
@@ -164,11 +245,17 @@ def check_points(
         category = ai_point.category
         if kind == Kind.deliverable and category in _NEVER_BUILT:
             kind = Kind.detail
+        # "Launch by 20 March" is when the work must be finished, even if the AI calls it a start.
+        if category == Category.start_date:
+            clause = words_before(text, spans[0]) + quote
+            if _FINISH.search(clause) and not _START.search(clause):
+                category = Category.deadline
+                ai_point = ai_point.model_copy(update={"category": category})
         # A quote that is only a vague word belongs to that word's subject, whatever the AI says.
         vague = find_vague(quote)
         if vague and vague[0].word == quote and category == Category.other:
             category = vague[0].category
-        reason = _why_unclear(text, ai_point, spans, kind)
+        reason = _why_unclear(text, ai_point, spans, kind, in_reply)
         result.points.append(
             Point(
                 id=f"{prefix}{n}",
@@ -193,6 +280,8 @@ CONFLICT_REASON = "The client gave two different answers for this."
 
 def value_of(point: Point) -> tuple:
     text = point.quote or point.statement
+    if point.source == Source.reply:
+        text = without_list_numbers(text)
     return (frozenset(numbers_in(text)), frozenset(_dates_in(text)))
 
 
@@ -227,6 +316,40 @@ def add_uncovered_vague_words(points: list[Point], vague: list[VagueWord]) -> No
         )
 
 
+_PIECE_END = re.compile(r"[.!?,;:]+(?=\s|$)|\n|\b(?:and|but|also|plus)\b", re.I)
+_WORD = re.compile(r"\w+(?:['\u2019-]\w+)*")
+
+
+def unused_parts(text: str, points: list[Point]) -> list[Span]:
+    """Client words that no point covers, so that nothing is dropped without a warning. Some will be small talk."""
+    covered = [False] * len(text)
+    for p in points:
+        for s in p.spans:
+            covered[s.start : s.end] = [True] * (s.end - s.start)
+
+    found: list[Span] = []
+    start = 0
+    for end, after in [*((m.start(), m.end()) for m in _PIECE_END.finditer(text)), (len(text), len(text))]:
+        words = [m for m in _WORD.finditer(text, start, end)]
+        start = after
+        parts: list[list[re.Match[str]]] = [[]]
+        for w in words:
+            if any(covered[w.start() : w.end()]):
+                parts.append([])
+            else:
+                parts[-1].append(w)
+        partly_used = len(parts) > 1
+        for part in parts:
+            while part and part[0].group().lower().replace("\u2019", "'") in FILLER:
+                part.pop(0)
+            while part and part[-1].group().lower().replace("\u2019", "'") in FILLER:
+                part.pop()
+            # One word beside a used quote is usually only grammar, such as "launch" before "by 20 March".
+            if len(part) > partly_used:
+                found.append(Span(start=part[0].start(), end=part[-1].end()))
+    return found
+
+
 REQUIRED = {
     Category.pages: "Which pages are needed",
     Category.features: "What people must be able to do",
@@ -245,8 +368,19 @@ _NOT_ONLINE = re.compile(
 )
 
 
+_PAGE = re.compile(r"\b(?:\w*pages?|screens?|sections?|tabs?)\b", re.I)
+
+
+def answers_subject(point: Point) -> bool:
+    """A number of something else, such as "25 products", does not say which pages are needed."""
+    if point.kind == Kind.exclusion:
+        return False
+    text = f"{point.statement} {point.quote or ''}"
+    return point.category != Category.pages or not numbers_in(text) or bool(_PAGE.search(text))
+
+
 def missing_points(points: list[Point], text: str = "") -> list[Point]:
-    covered = {p.category for p in points if p.kind != Kind.exclusion}
+    covered = {p.category for p in points if answers_subject(p)}
     if _NOT_ONLINE.search(text) and not _ONLINE.search(text):
         # A logo has no pages, visitors or hosting, so asking about them would only confuse the client.
         covered |= {Category.pages, Category.features, Category.hosting}
