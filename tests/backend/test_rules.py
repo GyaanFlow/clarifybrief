@@ -342,3 +342,36 @@ def test_a_vague_word_in_background_is_not_a_question():
     points = []
     add_uncovered_vague_words(points, find_vague("1 June is too early."), [Span(start=0, end=20)])
     assert points == []
+
+
+@pytest.mark.parametrize(
+    ("message", "category"),
+    [
+        ("People should book classes", "features"),
+        ("Visitors should be able to search", "features"),
+        ("It is for parents who must work late", "audience"),
+        ("Young people should feel welcome", "audience"),
+        ("The visitors are mostly students", "audience"),
+    ],
+)
+def test_what_visitors_do_is_something_to_build(message, category):
+    point = label(message, "audience", message, message)
+    assert (point.category, point.kind) == (category, "deliverable" if category == "features" else "detail")
+
+
+def test_a_maybe_gets_a_question_that_can_be_tapped():
+    point = label("People can maybe pay online", "features", "Online payment", "maybe pay online", "deliverable")
+    (question,) = merge([point], [])
+    assert question.text == "You wrote “maybe pay online”. Do you want this in the first version?"
+    assert question.options == ["Yes", "No", "Not decided yet"]
+
+
+def test_a_lone_doubt_word_joins_the_amount():
+    text = "We need a shop. The budget is around 80k."
+    points = check_points(text, [
+        AiPoint(category="budget", statement="Budget: 80k", quote="80k", kind="detail"),
+        AiPoint(category="budget", statement="around", quote="around", kind="detail"),
+    ]).points  # fmt: skip
+    assert [p.statement for p in points] == ["Budget: 80k"]
+    assert points[0].label == Label.unclear
+    assert [text[s.start : s.end] for s in points[0].spans] == ["80k", "around"]

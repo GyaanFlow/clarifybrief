@@ -1,6 +1,6 @@
 // The brief as a printed page (or PDF) and as a Word file. Both use the same content as "Copy brief".
-import { type Draft, sections } from "./draft";
-import { CATEGORY_NAME, type Point } from "./types";
+import { type Draft, named, sections } from "./draft";
+import { type Point } from "./types";
 
 interface Line { text: string; quote: string; asked: string; note: string; tick?: boolean }
 interface Part { title: string; lines: Line[] }
@@ -12,7 +12,7 @@ const today = () => new Date().toLocaleDateString("en-GB", { day: "numeric", mon
 export function outline({ points, ticked }: Pick<Draft, "points" | "ticked">): Part[] {
   const s = sections(points);
   const line = (p: Point): Line => ({ text: p.statement, quote: p.quote ?? "", asked: p.answer_to ? ` in answer to: ${p.answer_to}` : "", note: p.source === "added_by_you" ? "added by us" : "" });
-  const open = (p: Point): Line => ({ ...line(p), text: `${CATEGORY_NAME[p.category]}: ${p.statement}`, note: "" });
+  const open = (p: Point): Line => ({ ...line(p), text: named(p), note: "" });
   return [
     { title: "Goal", lines: s.goal.map(line) },
     { title: "Deliverables checklist", lines: s.deliverables.map((p) => ({ ...line(p), tick: ticked.includes(p.id) })) },

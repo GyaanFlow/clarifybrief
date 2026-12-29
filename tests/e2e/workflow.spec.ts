@@ -275,6 +275,8 @@ test("the brief shows what is still open, what a reply changed and a message to 
   const text = await clipboard(page);
   expect(text).toContain("I will make:\n- ");
   expect(text).not.toContain("20 March");
+  expect(text).toMatch(/Still open:\n(- .+\n)+/);
+  expect(text).not.toMatch(/- (\w+): \1:/);
   await page.reload();
   await expect(changes.getByRole("listitem")).toHaveCount(2);
 });

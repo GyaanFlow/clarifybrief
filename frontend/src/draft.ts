@@ -163,6 +163,12 @@ export function briefText(points: Point[]): string {
 }
 
 /** A friendly message that lets the client catch a mistake before the work starts. */
+/** The subject and the point, without saying "Budget" twice or "Other" at all. */
+export function named(p: Point): string {
+  const name = CATEGORY_NAME[p.category];
+  return p.category === "other" || p.statement.toLowerCase().startsWith(name.toLowerCase()) ? p.statement : `${name}: ${p.statement}`;
+}
+
 export function confirmText(points: Point[]): string {
   const s = sections(points);
   const rows = (list: Point[]) => list.map((p) => `- ${p.statement}`);
@@ -174,7 +180,7 @@ export function confirmText(points: Point[]): string {
     part("Details:", rows(s.details)),
     part("You will provide:", rows(s.client)),
     part("Not included:", rows(s.excluded)),
-    part("Still open:", [...new Set(s.open.map((p) => `- ${CATEGORY_NAME[p.category]}`))]),
+    part("Still open:", s.open.map((p) => (p.label === "missing" ? `- ${CATEGORY_NAME[p.category]}` : `- ${named(p)}`))),
     "Is anything wrong or missing? Please reply with any changes.",
   ].filter(Boolean).join("\n\n");
 }

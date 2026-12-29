@@ -95,7 +95,7 @@ function Changes({ list }: { list: Change[] }) {
         {list.map((c, i) => (
           <li key={i} className="py-3 break-words">
             <span className="block text-sm text-soft">{CATEGORY_NAME[c.category]}</span>
-            {c.before ? <><del>{c.before}</del><span className="sr-only"> changed to </span><span aria-hidden="true"> → </span></> : "New: "}
+            {c.before === c.after ? "Settled: " : c.before ? <><del>{c.before}</del><span className="sr-only"> changed to </span><span aria-hidden="true"> → </span></> : "New: "}
             <ins className="font-semibold no-underline">{c.after}</ins>
             {c.quote && <span className="mt-1 block text-sm"><Quote of={c} /></span>}
           </li>

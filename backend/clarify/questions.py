@@ -3,7 +3,7 @@
 import re
 
 from .builder import DECISIONS, NOT_DECIDED
-from .models import Category, Label, Point, Question, Span
+from .models import Category, Kind, Label, Point, Question, Span
 from .rules import CONFLICT_REASON
 from .text import find_quote, mask_contacts
 
@@ -30,6 +30,10 @@ _UNCLEAR: dict[Category, tuple[int, str]] = {
 }
 
 
+# The client hesitates about the whole item, so a yes or no settles it.
+_MAYBE = re.compile(r"shows that the client has not decided|shows that this may not be part of the first version")
+
+
 def _for_point(p: Point) -> Question | None:
     if p.label == Label.missing:
         if p.category not in _MISSING:
@@ -51,6 +55,11 @@ def _for_point(p: Point) -> Question | None:
             id=f"q-{p.id}", text=f"You asked: “{short}” Should this be part of the project?",
             options=["Yes", "No", NOT_DECIDED], why=p.reason, priority=78,
         )  # fmt: skip
+    if p.kind == Kind.deliverable and p.category != Category.goal and _MAYBE.search(p.reason or ""):
+        return Question(
+            id=f"q-{p.id}", text=f"You wrote “{short}”. Do you want this in the first version?",
+            options=["Yes", "No", NOT_DECIDED], why=p.reason, priority=_UNCLEAR.get(p.category, (78,))[0],
+        )  # fmt: skip
     priority, ask = _UNCLEAR.get(p.category, (55, "Can you tell us exactly what you want here?"))
     return Question(id=f"q-{p.id}", text=f"You wrote “{short}”. {ask}", why=p.reason or "", priority=priority)
 
@@ -66,7 +75,7 @@ def questions_for(points: list[Point]) -> list[Question]:
             both = [x.quote or x.statement for x in points if x.category == p.category and x.reason == CONFLICT_REASON]
             q.text = "You wrote " + " and ".join(f"“{b}”" for b in dict.fromkeys(both)) + ". Which one is right?"
             q.options = [*dict.fromkeys(both), NOT_DECIDED][:8]
-        elif p.label == Label.unclear and p.category in _UNCLEAR:
+        elif p.label == Label.unclear and not q.options and p.category in _UNCLEAR:
             # Several vague words about one subject need one question, not several.
             ask = _UNCLEAR[p.category][1]
             if ask in asked and p.category in (Category.style, Category.deadline, Category.start_date, Category.budget):

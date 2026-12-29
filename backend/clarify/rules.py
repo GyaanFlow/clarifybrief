@@ -211,6 +211,8 @@ def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_re
 
 _FINISH = re.compile(r"\b(?:launch\w*|(?:go|goes|going) live|live (?:on|by)|finish\w*|ready|deliver\w*|complet\w*)\b", re.I)
 _START = re.compile(r"\b(?:start|begin|kick ?off|commence)\w*\b", re.I)
+# "People should book classes" is something to build, even if the AI files it under who the visitors are.
+_ACTION = re.compile(r"(?<!who )(?<!that )\b(?:(?:should|must)(?! (?:be|feel|like|love|know|have)\b)|(?:should |must )?be able to) \w+", re.I)
 _NEVER_BUILT = {Category.audience, Category.style, Category.start_date, Category.deadline, Category.budget,
                 Category.approval, Category.done}  # fmt: skip
 
@@ -256,6 +258,9 @@ def check_points(
         if kind == Kind.deliverable and _after_no(quote) is not None and not HEDGES.search(quote):
             kind = Kind.exclusion
         category = ai_point.category
+        if category == Category.audience and kind != Kind.exclusion and _ACTION.search(quote):
+            category, kind = Category.features, Kind.deliverable
+            ai_point = ai_point.model_copy(update={"category": category, "kind": kind})
         if kind == Kind.deliverable and category in _NEVER_BUILT:
             kind = Kind.detail
         # "Launch by 20 March" is when the work must be finished, even if the AI calls it a start.
@@ -282,7 +287,18 @@ def check_points(
                 reason=reason,
             )
         )
+    _join_lone_doubts(result.points)
     return result
+
+
+def _join_lone_doubts(points: list[Point]) -> None:
+    """The AI may list "around" beside "80k". That word is no point of its own: it belongs to the amount."""
+    for lone in [p for p in points if p.quote and HEDGES.fullmatch(p.quote.strip())]:
+        near = [p for p in points if p.category == lone.category and p is not lone and not HEDGES.fullmatch((p.quote or "").strip())]
+        if near:
+            owner = min(near, key=lambda p: abs(p.spans[0].start - lone.spans[0].start))
+            owner.spans += [s for s in lone.spans if not any(o.start < s.end and s.start < o.end for o in owner.spans)]
+            points.remove(lone)
 
 
 # ---- All points together ----

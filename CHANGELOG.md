@@ -35,6 +35,11 @@ Changes that users or developers would notice, newest first. The layout follows 
 - A model that hangs no longer uses up the time of the next one.
 
 ### 🐛 Fixed
+- "People should book classes" is always a deliverable, even when the AI files it under who the visitors are.
+- "Maybe pay online" gets a yes or no question that a client can tap, not a request to describe it.
+- A doubt word such as "around" no longer appears as a point of its own beside the amount.
+- The message to confirm names each open point, such as "Features: Online payment", not only its subject.
+- The PDF and Word file no longer say "Budget: Budget: 50k", and an answer that settles a point is no longer shown as a change to the same words.
 - A value that the client replaced ("the budget was $4,000, now $5,500") no longer looks like a contradiction.
 - A quote that ends with a full stop is no longer judged by the sentence after it.
 - "We have no photos, so please find some" is no longer read as something the client does not want.

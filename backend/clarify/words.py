@@ -71,10 +71,10 @@ NEW_CLAUSE = re.compile(r"\b(?:but|we|i|you|it|they|just|only|please|instead|sho
 FILLER = frozenset(
     """a an the this that these those there here it its i i'm i'd i'll i've me my we we're we'd we'll we've us our you
     your you're he she they them their hi hii hello hey dear sir madam ma'am team thanks thank thankyou thx regards best
-    kind cheers sincerely please pls kindly ok okay yes yeah well so just really very basically actually also and but or
+    kind cheers sincerely namaste namaskar please pls kindly ok okay yes yeah well so just really very basically actually also and but or
     plus then as if of for to in on at by with from about into is are was were be been am do does did has have had can
     could will would shall should may must need needs want wants like looking get got let make know hope hoping much
-    some any etc too now today call reach""".split()
+    some any etc too now today call mail email whatsapp reach""".split()
 )
 
 
