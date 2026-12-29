@@ -7,6 +7,8 @@ export const MAX = 5000;
 export const MAX_CONVERSATION = 12_000; // With the builder's side. The client's part still has the limit above.
 
 export interface Draft {
+  id: string; // Empty until the draft is saved beside others. See projects.ts.
+  name: string; // The visitor's own name for it, or empty.
   step: Step;
   text: string;
   message: string; // The text that was analysed. `text` may have changed since.
@@ -38,7 +40,7 @@ export interface Draft {
 export interface Change { category: Category; before: string | null; after: string; quote: string | null; answer_to?: string | null }
 
 export const EMPTY: Draft = {
-  step: "Paste", text: "", message: "", me: null, analysis: null, points: [], questions: [], sent: [], unused: [], rewritten: {}, dropped: [], showAll: false, showExtras: false, ticked: [],
+  id: "", name: "", step: "Paste", text: "", message: "", me: null, analysis: null, points: [], questions: [], sent: [], unused: [], rewritten: {}, dropped: [], showAll: false, showExtras: false, ticked: [],
   builder: null, reply: "", proposals: null, replyRejected: 0, changes: [], after: "reply", later: "", scope: null, decided: {}, cost: "", extraTime: "",
 };
 

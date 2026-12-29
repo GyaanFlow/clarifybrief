@@ -100,6 +100,7 @@ These are real screens. The conversation is the app's saved example: an invented
 <summary><strong>More features</strong></summary>
 <br>
 
+- 🗃️ **Your drafts.** One saved draft for each client, so that work on another can go on while you wait for a reply.
 - 📱 **Answer link.** The client taps the answers on a phone, without signing in.
 - 🔍 **Why it is Confirmed.** Select a point to see which checks it passed.
 - 🧩 **Not used yet.** Client words that no point covers are listed, so nothing is dropped silently.
@@ -301,7 +302,7 @@ For live reload and common problems, see [Development](docs/DEVELOPMENT.md). To 
 
 ## 🔐 Privacy and limits
 
-- Messages are not stored or logged on our server. The draft stays in the visitor's browser.
+- Messages are not stored or logged on our server. Drafts stay in the visitor's browser.
 - Email addresses and phone numbers are hidden before the text goes to Claude.
 - The server limits message length, requests per visitor and AI calls per day.
 - A real quote can still be misread, so the quote always stays beside the point. **Check the draft before sending it.**

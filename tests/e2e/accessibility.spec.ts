@@ -44,6 +44,12 @@ test("every step passes the automatic WCAG 2.2 AA check", async ({ page }) => {
   await page.getByRole("button", { name: "Check this message" }).click();
   await page.getByRole("button", { name: "Check this conversation" }).waitFor();
   await check(page, "Who is who");
+  await page.getByRole("link", { name: "Drafts", exact: true }).click();
+  await page.getByRole("button", { name: "Save and start a new draft" }).click();
+  await page.getByLabel("Your client's message").fill("Another client");
+  await page.getByRole("link", { name: "Drafts", exact: true }).click();
+  await page.getByRole("list", { name: "Saved drafts" }).waitFor();
+  await check(page, "Your drafts");
 });
 
 test("the menu pages pass the automatic WCAG 2.2 AA check", async ({ page }) => {

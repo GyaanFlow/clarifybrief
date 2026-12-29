@@ -6,6 +6,7 @@ import { Badge } from "./ui";
 export const REPO = "https://github.com/GyaanFlow/clarifybrief";
 const doc = (file: string) => `${REPO}/blob/main/docs/${file}`;
 export const PAGES = {
+  drafts: { title: "Your drafts", about: "Save each client's draft, and change between them" },
   how: { title: "How it works", about: "The five steps, and how a label is decided" },
   team: { title: "Team", about: "The people behind ClarifyBrief" },
   privacy: { title: "Privacy", about: "Where a message goes, and for how long" },
@@ -123,6 +124,7 @@ const FAQ = [
   ["What is the Builder Test?", "Claude plans the smallest, a typical and the fullest project that the client's words allow. Our code compares the plans, and each difference becomes a question."],
   ["What is Scope Guard?", "It compares a later message with the brief. Each request is already in the brief, different from it, or new. If the AI is not sure, it says so, and you can copy a change request with your own price."],
   ["Can I paste a whole chat?", "Yes: a WhatsApp chat, a chat with names or an email thread. You choose which person is you, and only the client's words count as proof."],
+  ["Can I work on several clients at once?", "Yes. Under “Your drafts”, save the open draft and start a new one. Open the first one again when that client answers. Drafts are saved only in this browser, so they do not follow you to another device."],
   ["What does my client see?", "Only the questions, on a page that needs no account. Their answers stay on that page until they copy or share them."],
   ["Which languages work?", "English, Hindi and Hinglish. The brief and the questions are written in English, and the client's own words stay as they are. For other languages you see a warning."],
   ["Why was I asked to wait a few minutes?", "The number of requests is limited, so that the app stays available for everyone. Your text is kept while you wait."],
@@ -240,7 +242,7 @@ const Team = () => (
 
 const DATA = [
   ["The message and the reply", "They go to our server, then to Claude with email addresses and phone numbers hidden.", "Our server does not store or log them. Anthropic says it normally deletes them within 30 days and does not train on them by default."],
-  ["Your draft", "It stays in your browser.", "Until you select “Clear draft” or clear your browser's data."],
+  ["Your drafts", "They stay in your browser, one for each client.", "Until you delete them under “Your drafts” or clear your browser's data."],
   ["Questions in an answer link", "They are inside the link itself, in a part that browsers do not send to a server.", "As long as someone has the link."],
   ["Technical records", "Our server and its host keep a random request number, the route, the status and the time taken. For AI calls, also the model and the number of tokens.", "Set by the host, which may also keep its own access logs."],
   ["Your network address", "It is in our server's memory, to limit the number of requests.", "Until the server restarts at the latest."],

@@ -24,6 +24,7 @@ Changes that users or developers would notice, newest first. The layout follows 
 - A sample message that tries to trick the AI.
 - Undo after removing a point or a question.
 - Change the wording and the answer choices of a question, or add your own.
+- Your drafts: save a draft for each client, start another one while you wait for a reply, and change between them. Everything stays in the browser.
 - Scope Guard: compare a later message with the agreed brief, see which requests are extra work, and copy a change request.
 - Whole conversations: paste a WhatsApp chat, a chat with names or an email thread. Only the client's words can be proof, and each point shows who said it and when.
 - Hindi and Hinglish, in both scripts, with a sample message.

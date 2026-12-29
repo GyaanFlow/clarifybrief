@@ -119,12 +119,14 @@ test("failures are honest and keep the text", async ({ page }) => {
   await expect(go).toBeDisabled();
 });
 
-test("draft survives a reload, and Clear removes it", async ({ page }) => {
+test("draft survives a reload, and deleting removes it", async ({ page }) => {
   await analyse(page);
   await page.reload();
   await expect(page.getByRole("heading", { name: "What your client said, and did not say" })).toBeVisible();
   page.on("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Clear draft" }).click();
+  await page.getByRole("link", { name: "Drafts", exact: true }).click();
+  await page.getByRole("button", { name: "Delete this draft" }).click();
+  await page.getByRole("button", { name: "Paste a message" }).click();
   await expect(page.getByLabel("Your client's message")).toHaveValue("");
   await page.reload();
   await expect(page.getByLabel("Your client's message")).toHaveValue("");

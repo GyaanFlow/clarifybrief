@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import { Brief } from "./Brief";
+import { Drafts } from "./Drafts";
 import { PrintedBrief } from "./download";
 import { type Draft, EMPTY, MAX, STEPS, type Step, accept, addExtra, addedPoint, askAbout, changeOf, load, mergeQuestions, ownQuestion, save, splitQuestions, stillOpen } from "./draft";
 import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { ReviewLoading } from "./Loading";
 import { Footer, InfoPage, Menu, PAGES, usePage } from "./Pages";
 import { Paste } from "./Paste";
+import { type Project, forget, isBlank, keep, nameOf } from "./projects";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
 import { ScopeGuard } from "./ScopeGuard";
@@ -39,7 +41,7 @@ export function App() {
   const round = useRef(0);
 
   const update = useCallback((change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change })), []);
-  useEffect(() => { if (!own) save(draft); }, [draft, own]);
+  useEffect(() => { if (!own) { save(draft); keep(draft); } }, [draft, own]);
 
   useEffect(() => {
     // A free server sleeps when nobody visits, so wake it before it is needed.
@@ -128,7 +130,7 @@ export function App() {
       setPeople([]);
       setSelected(null);
       const found = analysis.points.length > 0;
-      setDraft({ ...(own ? exampleDraft() : EMPTY), text: draft.text, message: draft.text, me, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
+      setDraft({ ...(own ? exampleDraft() : { ...EMPTY, id: draft.id, name: draft.name }), text: draft.text, message: draft.text, me, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
       say(found ? "Review ready" : (analysis.notice ?? ""));
       if (found && !location.hash.startsWith("#/")) { setFresh(true); toTop(); } // Never moves someone who is reading a page.
     }, next);
@@ -227,15 +229,51 @@ export function App() {
     say(yes ? "Added to the brief" : "Left out");
   }
 
-  function clear() {
-    if (draft.analysis && !window.confirm("Clear this draft? This cannot be undone.")) return;
+  const mine = own ?? draft; // The visitor's own draft, also while the example is open.
+
+  /** Puts another draft on the screen. Nothing about the last one may stay behind. */
+  function show(next: Draft, words: string) {
     round.current += 1;
     setBusy(null);
     setErrors({});
     setSelected(null);
     setPeople([]);
-    setDraft(EMPTY);
-    say("Draft cleared");
+    setRemoved(null);
+    setMeaningChecked(true);
+    setFresh(false);
+    setOwn(null);
+    setDraft(next);
+    say(words);
+  }
+
+  /** Saves the open draft before another one takes its place. */
+  const park = () => isBlank(mine) || keep({ ...mine, id: mine.id || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` });
+
+  function startNew(): boolean {
+    if (!park()) return false;
+    show(EMPTY, "Draft saved. New draft opened");
+    leavePage();
+    toTop();
+    return true;
+  }
+
+  function changeTo({ draft: next }: Project): boolean {
+    if (!park()) return false;
+    show(next, `Opened: ${nameOf(next)}`);
+    leavePage();
+    toTop();
+    return true;
+  }
+
+  function removeDraft(id: string, name: string): boolean {
+    if (!window.confirm(`Delete “${name}”? This cannot be undone.`)) return false;
+    forget(id);
+    if (id === mine.id) {
+      save(EMPTY);
+      show(EMPTY, "");
+    }
+    say("Draft deleted");
+    return true;
   }
 
   const ready = draft.points.length > 0;
@@ -278,14 +316,17 @@ export function App() {
           </nav>
           <div className="flex shrink-0 items-center">
             {page ? null : own ? <button className={barButton} onClick={closeExample}>Close<span className="max-[400px]:sr-only sm:max-lg:sr-only"> the example</span></button>
-              : <button className={barButton} onClick={clear} disabled={!draft.text && !draft.analysis}>Clear draft</button>}
+              : <a className={`${barButton} flex items-center`} href="#/drafts">Drafts</a>}
             <Menu />
           </div>
         </div>
       </header>
 
       <main id="main" ref={main} tabIndex={-1} className="flex flex-1 flex-col outline-none">
-        {page ? <div key={page} className="wrap enter flex-1 py-6 sm:py-10"><InfoPage page={page} start={() => go(step)} example={own ? null : openExample} /></div> : <>
+        {page ? <div key={page} className="wrap enter flex-1 py-6 sm:py-10">{page === "drafts"
+          ? <Drafts open={mine} busy={!!busy} rename={(name) => (own ? setOwn({ ...own, name }) : update({ name }))} resume={() => { if (own) closeExample(); leavePage(); toTop(); }}
+              start={startNew} change={changeTo} remove={removeDraft} />
+          : <InfoPage page={page} start={() => go(step)} example={own ? null : openExample} />}</div> : <>
         {own && (
           <div role="note" className="bg-ask-bg text-ask">
             <p className="wrap py-2.5 text-sm sm:text-base">

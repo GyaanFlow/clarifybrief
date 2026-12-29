@@ -35,6 +35,7 @@ flowchart LR
 | `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
 | `frontend/src/download.tsx` | The printed brief and the Word file |
 | `frontend/src/example.ts`, `example.json` | The saved example, recorded by `scripts/record_example.py` |
+| `frontend/src/projects.ts`, `Drafts.tsx` | Saves several drafts in the browser, one entry for each client, and changes between them |
 | `frontend/src/draft.ts` | Saves the draft in the browser, applies accepted changes, and works out which of the eight essentials are still open |
 | `backend/clarify/main.py` | Routes, limits, security headers and error messages |
 | `backend/clarify/service.py` | The four jobs: analyse, Builder Test, read a reply and Scope Guard |
@@ -114,6 +115,6 @@ The smallest model in `CLAUDE_MODELS` answers first. The next model is asked onl
 | Code decides the label, not the AI | A guess can never be shown as confirmed | Some true points are marked Unclear |
 | Two services on Render | The page, the saved example and the answer link never wait for a sleeping server | The backend must allow the website's address |
 | The visitor says who is who in a conversation | A wrong guess would turn the builder's words into proof | One more click |
-| No database or accounts | Client messages are never stored on our server | A draft stays in one browser |
+| No database or accounts | Client messages are never stored on our server | Drafts stay in one browser |
 | Limits are kept in memory | No extra service to run | They reset on restart, and only work with one running copy |
 | A fixed list of 28 items for the Builder Test | Plans can be compared by code | Unusual projects have items that the list does not cover |

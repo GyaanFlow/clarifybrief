@@ -122,9 +122,10 @@ test("Scope Guard keeps the text after a failure, and is honest in the saved exa
   await page.getByRole("button", { name: "Compare with the brief" }).click();
   await expect(page.getByRole("alert")).toContainText("The AI service is busy.");
   await expect(page.getByLabel("Your client's later message")).toHaveValue(/online ordering/);
-  await page.getByRole("button", { name: "Clear draft" }).isVisible();
   page.on("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "Clear draft" }).click();
+  await page.getByRole("link", { name: "Drafts", exact: true }).click();
+  await page.getByRole("button", { name: "Delete this draft" }).click();
+  await page.getByRole("button", { name: "Paste a message" }).click();
   await page.getByRole("button", { name: "See a finished example" }).click();
   await step(page, "Reply");
   await page.getByRole("button", { name: "A later request" }).click();

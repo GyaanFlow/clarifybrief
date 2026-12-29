@@ -13,7 +13,7 @@ test("the menu opens each page, and the draft is still there afterwards", async 
   await page.getByRole("button", { name: "Bakery website" }).click();
   await page.getByRole("button", { name: "Check this message" }).click();
   await expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
-  for (const [name, title] of [[/^How it works/, "How ClarifyBrief works"], [/^Team/, "The team"], [/^Privacy/, "Privacy"]] as const) {
+  for (const [name, title] of [[/^Your drafts/, "Your drafts"], [/^How it works/, "How ClarifyBrief works"], [/^Team/, "The team"], [/^Privacy/, "Privacy"]] as const) {
     await menu(page, name);
     await expect(heading(page, title)).toBeVisible();
     await expect(page.getByRole("link", { name: /^Report a problem/ })).toBeHidden();
@@ -96,7 +96,7 @@ for (const [width, height] of [[320, 568], [400, 800], [640, 900], [768, 1024], 
   test(`pages and menu fit a screen of ${width} by ${height}`, async ({ page }) => {
     test.skip(test.info().project.name === "phone", "The size is set here, so one run is enough.");
     await page.setViewportSize({ width, height });
-    for (const name of ["how", "team", "privacy", "lost"]) {
+    for (const name of ["drafts", "how", "team", "privacy", "lost"]) {
       await page.goto(`/#/${name}`);
       await expect(page.locator("#page-title")).toBeVisible();
       const tooWide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
