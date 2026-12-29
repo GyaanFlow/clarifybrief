@@ -1,3 +1,12 @@
 # Docs
 
-Project documentation lives here, such as test results and known limits.
+| Document | Read it to |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Understand the parts, how a request travels and why we built it this way |
+| [API.md](API.md) | See the routes, limits and error codes |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Set up your computer, run the project and test it |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Put it online on Render or Railway, check it and roll it back |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Follow our branches, commits and pull requests |
+| [../CHANGELOG.md](../CHANGELOG.md) | See what changed |
+
+The remaining work is tracked in [GitHub Issues](https://github.com/GyaanFlow/clarifybrief/issues).

@@ -1,0 +1,54 @@
+# Architecture
+
+ClarifyBrief is one service. The Python backend answers API calls and also serves the built website, so there is one public link and one thing to deploy. There is no database.
+
+```mermaid
+flowchart LR
+  B[Website in the browser] -->|message| M[Routes and limits]
+  M --> S[Service]
+  S -->|contacts hidden| A[Model ladder]
+  A <--> C[Claude API]
+  S --> R[Rules: Confirmed, Unclear or Missing]
+  R --> B
+  B <--> L[(Draft in the browser)]
+```
+
+## Parts
+
+| Part | Job |
+| --- | --- |
+| `frontend/src/App.tsx` | Holds the draft and moves between the five steps |
+| `frontend/src/Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
+| `frontend/src/draft.ts` | Saves the draft in the browser |
+| `backend/clarify/main.py` | Routes, limits, security headers and error messages |
+| `backend/clarify/service.py` | The three jobs: analyse, Builder Test and read a reply |
+| `backend/clarify/rules.py`, `words.py`, `text.py` | Find the quote, compare numbers and dates, spot vague words, decide the label, list what is missing |
+| `backend/clarify/ai.py`, `prompts.py` | All calls to Claude |
+| `backend/clarify/quality.py` | Counts provable problems in an AI answer |
+| `backend/clarify/builder.py`, `questions.py` | Compare the three plans, and write and rank the questions |
+
+## How one message is analysed
+
+1. The server checks the size and the visitor's limit.
+2. Email addresses and phone numbers are replaced with characters of the same length, so quote positions stay correct.
+3. Claude returns points, each with a category, a statement and a quote. **It has no field for a label.**
+4. The rules check every quote, number and date, and decide the label. An invented quote is rejected and counted.
+5. A second Claude call checks whether each quote really means the point. It can lower a label, but never raise one.
+6. The rules add what is missing from a fixed list, whatever the AI says.
+7. The questions are made from the Unclear and Missing points.
+
+A client's reply follows the same path. Each change must quote the reply, and the user accepts or rejects it.
+
+## Model ladder
+
+The smallest model in `CLAUDE_MODELS` answers first. The next model is asked only when the answer is refused, unusable or has problems that our code can prove, or when the model is busy. The answer with the fewest problems is kept. In the meaning check, only the disputed points go to a larger model.
+
+## Decisions
+
+| Decision | Why | Cost |
+| --- | --- | --- |
+| Code decides the label, not the AI | A guess can never be shown as confirmed | Some true points are marked Unclear |
+| One service for website and API | One link, no cross-website setup | Both restart together |
+| No database or accounts | Client messages are never stored on our server | A draft stays in one browser |
+| Limits are kept in memory | No extra service to run | They reset on restart, and only work with one running copy |
+| A fixed list of 28 items for the Builder Test | Plans can be compared by code | Unusual projects have items that the list does not cover |
