@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { ApiError } from "./api";
 import { type Draft, questionsText } from "./draft";
+import { MAX_QUESTIONS, makeLink } from "./link";
 import type { BuilderTest, Question } from "./types";
 import { AiWork, CopyButton, ErrorBox, Working } from "./ui";
 
@@ -20,6 +21,16 @@ interface Props {
 export function Questions({ draft, busy, error, run, setShowAll, remove, undoBar, setSent, go, say }: Props) {
   const { questions, showAll, builder } = draft;
   const shown = showAll ? questions : questions.slice(0, 5);
+  const linked = shown.slice(0, MAX_QUESTIONS);
+  const [link, setLink] = useState<string | null>(null);
+  const wanted = JSON.stringify(linked);
+  // Made in advance, because some browsers allow copying only at the moment of the click.
+  useEffect(() => {
+    let current = true;
+    setLink(null);
+    makeLink(JSON.parse(wanted), location.origin + location.pathname).catch(() => null).then((l) => current && setLink(l));
+    return () => { current = false; };
+  }, [wanted]);
   return (
     <section aria-labelledby="questions-title">
       <h1 id="questions-title" className="text-3xl font-bold">Questions for your client</h1>
@@ -55,7 +66,15 @@ export function Questions({ draft, busy, error, run, setShowAll, remove, undoBar
           {questions.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
               <CopyButton text={questionsText(shown)} say={say} copied={() => setSent(shown)}>Copy {shown.length} {shown.length === 1 ? "question" : "questions"}</CopyButton>
+              {link && <CopyButton text={link} say={say} copied={() => setSent(linked)} plain>Copy answer link</CopyButton>}
               <button className="btn-plain" onClick={() => go("Reply")}>I have the client's reply</button>
+              {link && (
+                <p className="text-sm text-soft">
+                  With the answer link, your client can tap the answers on a phone, without signing in.
+                  {linked.length < shown.length && ` It holds the first ${MAX_QUESTIONS} questions.`} Anyone with the link can read
+                  the questions, including your client's words in them.
+                </p>
+              )}
             </div>
           )}
         </div>

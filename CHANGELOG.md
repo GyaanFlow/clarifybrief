@@ -13,6 +13,7 @@ Changes that users or developers would notice, newest first. The layout follows 
 - The running commit in `/health`, so a deployment can be checked.
 - Documentation for the architecture, API, development and deployment.
 
+- Answer link: the client taps the answers on a phone, without signing in, and sends them back as text.
 - "Not used yet" list: client words that no point covers, which you can add, ask about or ignore.
 - Undo after removing a point or a question.
 

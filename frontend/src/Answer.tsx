@@ -1,0 +1,86 @@
+// The page that the client opens. It never reads or changes a saved draft, and it calls no server.
+import { useEffect, useState } from "react";
+import { type Asked, MAX_ANSWER, answersText, readLink } from "./link";
+import { CopyButton } from "./ui";
+
+interface Given { choice: string | null; text: string } // `choice` is an option, "" for "Something else", or null.
+
+export function Answer() {
+  const [asked, setAsked] = useState<Asked[] | null | "reading">("reading");
+  const [given, setGiven] = useState<Given[]>([]);
+  const [spoken, say] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    document.title = "Questions about your project";
+    readLink(location.hash).then((found) => {
+      setGiven((found ?? []).map((q) => ({ choice: q.options.length ? null : "", text: "" })));
+      setAsked(found);
+    });
+  }, []);
+
+  const set = (i: number, change: Partial<Given>) => { setCopied(false); setGiven((all) => all.map((g, n) => (n === i ? { ...g, ...change } : g))); };
+  const text = answersText(given.map((g) => g.choice || (g.choice === "" ? g.text : "")));
+  const count = text ? text.split("\n").length : 0;
+
+  return (
+    <div className="mx-auto min-h-screen max-w-2xl px-4 py-6 sm:px-6">
+      <p className="font-serif text-xl font-bold">Clarify<span className="bg-marker px-0.5">Brief</span></p>
+      <main className="py-6">
+        {asked === "reading" ? <p role="status">Opening the questions…</p> : asked === null ? (
+          <p role="alert" className="card bg-ask-bg p-4 font-semibold text-ask">This link is incomplete. Ask for a new one.</p>
+        ) : (
+          <>
+            <h1 className="text-3xl font-bold">Questions about your project</h1>
+            <p className="mt-3 rounded-lg bg-ask-bg p-3 font-semibold text-ask">
+              These questions came from the person who sent you this link. Do not enter passwords or card details.
+            </p>
+            <p className="mt-3 text-soft">Answer what you can and skip the rest. Your answers stay on this page until you copy or share them.</p>
+            <ol className="mt-6 space-y-4">
+              {asked.map((q, i) => (
+                <li key={i}>
+                  <fieldset className="card p-4">
+                    <legend className="contents">
+                      <span id={`question-${i}`} className="block font-semibold break-words">{i + 1}. {q.text}</span>
+                    </legend>
+                    {q.options.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        {[...q.options, ""].map((o) => (
+                          <label key={o} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line bg-white px-3 py-2 has-checked:border-ink has-checked:bg-marker/40">
+                            <input type="radio" name={`answer-${i}`} className="size-5 shrink-0 accent-ink" checked={given[i].choice === o} onChange={() => set(i, { choice: o })} />
+                            <span className="min-w-0 break-words">{o || "Something else"}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {given[i].choice === "" && (
+                      <textarea className="field mt-3 h-24 resize-y" maxLength={MAX_ANSWER} value={given[i].text} aria-label={`Your answer to question ${i + 1}`}
+                        placeholder="Type your answer" onChange={(e) => set(i, { text: e.target.value })} />
+                    )}
+                    {q.options.length > 0 && given[i].choice !== null && (
+                      <button className="btn-text mt-1" onClick={() => set(i, { choice: null, text: "" })} aria-label={`Clear the answer to question ${i + 1}`}>Clear</button>
+                    )}
+                  </fieldset>
+                </li>
+              ))}
+            </ol>
+            <div className="card mt-6 p-4">
+              <p className="font-semibold">{count} of {asked.length} answered</p>
+              {count > 0 ? (
+                <>
+                  <p className="mt-1 text-soft">Copy your answers, then paste them in your chat with the person who sent the link.</p>
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <CopyButton text={text} say={say} copied={() => setCopied(true)}>Copy my answers</CopyButton>
+                    {"share" in navigator && <button className="btn-plain" onClick={() => navigator.share({ text }).catch(() => {})}>Share</button>}
+                  </div>
+                  {copied && <p className="mt-3 text-sm whitespace-pre-wrap break-words">{text}</p>}
+                </>
+              ) : <p className="mt-1 text-soft">Answer at least one question to continue.</p>}
+            </div>
+          </>
+        )}
+      </main>
+      <p aria-live="polite" className="sr-only">{spoken}</p>
+    </div>
+  );
+}

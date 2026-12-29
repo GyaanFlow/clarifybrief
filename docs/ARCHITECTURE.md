@@ -19,6 +19,7 @@ flowchart LR
 | --- | --- |
 | `frontend/src/App.tsx` | Holds the draft and moves between the five steps |
 | `frontend/src/Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
+| `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
 | `frontend/src/draft.ts` | Saves the draft in the browser |
 | `backend/clarify/main.py` | Routes, limits, security headers and error messages |
 | `backend/clarify/service.py` | The three jobs: analyse, Builder Test and read a reply |
@@ -39,6 +40,10 @@ flowchart LR
 8. The questions are made from the Unclear and Missing points.
 
 A client's reply follows the same path. Each change must quote the reply, and the user accepts or rejects it.
+
+## Answer link
+
+**Copy answer link** packs the shown questions into the part of the address after `#`. Browsers do not send that part to a server, so nothing is stored and the page works while the backend sleeps. `link.ts` checks the size and shape of every link, because anyone can write one, and `Answer.tsx` shows everything as plain text. The client's answers contain only numbers and answers. The draft remembers which questions were sent, so "2. Yes" always means the same question.
 
 ## Model ladder
 
