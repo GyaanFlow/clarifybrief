@@ -13,5 +13,10 @@ Changes that users or developers would notice, newest first. The layout follows 
 - The running commit in `/health`, so a deployment can be checked.
 - Documentation for the architecture, API, development and deployment.
 
+- Undo after removing a point or a question.
+
 ### Fixed
+- Reply Loop: a later reply uses the question numbers that the client received. Our own repeated questions and list numbers no longer count as the client's facts.
+- Builder Test results are shown as cards on phones, where the table was cut off.
+- Highlighted words now wrap like normal text.
 - Wrapped results in the plan comparison table now stay in line.

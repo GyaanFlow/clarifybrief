@@ -1,15 +1,21 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { type Draft, briefText, checklistText, edited, sections } from "./draft";
 import { CATEGORY_NAME, type Kind, type Point } from "./types";
 import { Badge, CopyButton } from "./ui";
 
-interface Props { draft: Draft; setPoints: (p: Point[]) => void; setTicked: (t: string[]) => void; say: (s: string) => void }
+interface Props {
+  draft: Draft;
+  setPoints: (p: Point[]) => void;
+  setTicked: (t: string[]) => void;
+  remove: (p: Point) => void;
+  undoBar: ReactNode;
+  say: (s: string) => void;
+}
 
-export function Brief({ draft, setPoints, setTicked, say }: Props) {
+export function Brief({ draft, setPoints, setTicked, remove, undoBar, say }: Props) {
   const { points, ticked } = draft;
   const s = sections(points);
   const change = (p: Point, statement: string) => setPoints(points.map((x) => (x.id === p.id ? edited(p, statement) : x)));
-  const remove = (p: Point) => { setPoints(points.filter((x) => x.id !== p.id)); say(`Removed: ${p.statement}`); };
   const add = (kind: Kind) => (statement: string) =>
     setPoints([...points, {
       id: `you-${Date.now()}`, category: "other", kind, statement, quote: null, spans: [], label: "confirmed",
@@ -28,6 +34,7 @@ export function Brief({ draft, setPoints, setTicked, say }: Props) {
         <CopyButton text={checklistText(points, ticked)} say={say}>Copy checklist</CopyButton>
       </div>
 
+      {undoBar}
       <Group title="Goal" empty="The goal is to be confirmed.">{s.goal.map(row)}</Group>
       <Group title="Deliverables checklist" empty="Nothing is confirmed yet." add={add("deliverable")}>
         {s.deliverables.map((p) => (
@@ -43,7 +50,7 @@ export function Brief({ draft, setPoints, setTicked, say }: Props) {
   );
 }
 
-function Group({ title, empty, add, children }: { title: string; empty: string; add?: (s: string) => void; children: React.ReactNode[] }) {
+function Group({ title, empty, add, children }: { title: string; empty: string; add?: (s: string) => void; children: ReactNode[] }) {
   const [text, setText] = useState("");
   return (
     <section className="mt-8">
@@ -101,7 +108,7 @@ function Row({ point, change, remove, tick }: RowProps) {
       <div>
         <button className="btn-text" onClick={() => setText(open ? "" : point.statement)}
           aria-label={`${open ? "Fill in" : "Edit"}: ${point.statement}`}>{open ? "Fill in" : "Edit"}</button>
-        <button className="btn-text" onClick={() => remove(point)} aria-label={`Remove: ${point.statement}`}>Remove</button>
+        <button id={`remove-${point.id}`} className="btn-text" onClick={() => remove(point)} aria-label={`Remove: ${point.statement}`}>Remove</button>
       </div>
     </li>
   );

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { ApiError } from "./api";
 import { type Draft, questionsText } from "./draft";
 import type { BuilderTest, Question } from "./types";
@@ -9,13 +10,14 @@ interface Props {
   error: ApiError | null;
   run: () => void;
   setShowAll: (on: boolean) => void;
-  setQuestions: (q: Question[]) => void;
+  remove: (q: Question) => void;
+  undoBar: ReactNode;
   setSent: (q: Question[]) => void;
   go: (s: Draft["step"]) => void;
   say: (s: string) => void;
 }
 
-export function Questions({ draft, busy, error, run, setShowAll, setQuestions, setSent, go, say }: Props) {
+export function Questions({ draft, busy, error, run, setShowAll, remove, undoBar, setSent, go, say }: Props) {
   const { questions, showAll, builder } = draft;
   const shown = showAll ? questions : questions.slice(0, 5);
   return (
@@ -25,12 +27,13 @@ export function Questions({ draft, busy, error, run, setShowAll, setQuestions, s
       <div className="mt-6 grid gap-8 lg:grid-cols-2">
         <div className="min-w-0">
           {questions.length === 0 && <p className="card p-4">There are no open questions.</p>}
+          {undoBar}
           <ol className="space-y-3">
             {shown.map((q, i) => (
               <li key={q.id} className="card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-semibold break-words">{i + 1}. {q.text}</p>
-                  <button className="btn-text -my-2" onClick={() => setQuestions(questions.filter((x) => x.id !== q.id))}
+                  <button id={`remove-${q.id}`} className="btn-text -my-2" onClick={() => remove(q)}
                     aria-label={`Remove question: ${q.text}`}>Remove</button>
                 </div>
                 {q.options.length > 0 && (
@@ -91,7 +94,23 @@ function Plans({ builder }: { builder: BuilderTest }) {
         ))}
       </dl>
       {builder.differences.length === 0 ? <p>The three plans have no items to compare.</p> : (
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Plan comparison">
+        <>
+        <ul className="space-y-3 sm:hidden" aria-label="Plan comparison">
+          {builder.differences.map((d) => (
+            <li key={d.key} className="rounded-lg border border-line p-3">
+              <p className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">{d.label}</span>
+                <span className={`rounded px-1.5 py-0.5 text-sm ${look[d.result] ?? ""}`}>{d.result}</span>
+              </p>
+              <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                {([["Smallest", d.smallest], ["Typical", d.typical], ["Fullest", d.fullest]] as const).map(([size, value]) => (
+                  <div key={size}><dt className="text-soft">{size}</dt><dd>{value}</dd></div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label="Plan comparison">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-ink">
@@ -109,6 +128,7 @@ function Plans({ builder }: { builder: BuilderTest }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
       <AiWork calls={builder.ai_calls} />
     </>
