@@ -118,7 +118,7 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
             ))}
           </ul>
           {undoBar}
-          {(analysis.unused ?? []).length > 0 && <Unused message={message} spans={draft.unused} use={placeWords} />}
+          {(analysis.unused ?? []).length > 0 && <Unused message={message} spans={draft.unused} background={analysis.background ?? []} use={placeWords} />}
           <div className="mt-5 flex flex-wrap gap-3">
             <button className="btn-main" onClick={() => go("Brief")}>Edit the brief</button>
             <button className="btn-plain" onClick={() => go("Questions")}>See questions ({draft.questions.length})</button>
@@ -136,7 +136,7 @@ function WhyConfirmed({ point, meaningChecked }: { point: Point; meaningChecked:
     "These words are in the message",
     ...(/\d/.test(point.statement) ? ["The numbers and dates match these words"] : []),
     "No vague or doubtful word changes the meaning",
-    ...(meaningChecked ? ["A second AI check agreed that the words prove the point"] : []),
+    ...(meaningChecked ? ["A second AI check read the whole message and agreed"] : []),
   ];
   return (
     <span className="mt-2 block border-t border-line pt-2 text-sm">
@@ -146,7 +146,7 @@ function WhyConfirmed({ point, meaningChecked }: { point: Point; meaningChecked:
   );
 }
 
-function Unused({ message, spans, use }: { message: string; spans: Span[]; use: PlaceWords }) {
+function Unused({ message, spans, background, use }: { message: string; spans: Span[]; background: Span[]; use: PlaceWords }) {
   const [all, setAll] = useState(false);
   const chars = Array.from(message);
   return (
@@ -160,7 +160,9 @@ function Unused({ message, spans, use }: { message: string; spans: Span[]; use: 
           const words = chars.slice(s.start, s.end).join("").replace(/\s+/g, " ");
           return (
             <li key={s.start} className="card flex flex-wrap items-center justify-between gap-x-3 px-3 py-1">
-              <span className="min-w-0 py-2 break-words"><span className="quote">“{words}”</span></span>
+              <span className="min-w-0 py-2 break-words"><span className="quote">“{words}”</span>
+                {background.some((b) => b.start === s.start) && <span className="mt-1 block text-sm text-soft">Read as background, not as a request</span>}
+              </span>
               <span className="flex flex-wrap">
                 <button className="btn-text" onClick={() => use(words, s, "add")} aria-label={`Add to brief: ${words}`}>Add to brief</button>
                 <button className="btn-text" onClick={() => use(words, s, "ask")} aria-label={`Ask about it: ${words}`}>Ask about it</button>

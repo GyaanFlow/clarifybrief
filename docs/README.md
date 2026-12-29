@@ -3,6 +3,7 @@
 | Document | Read it to |
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Understand the parts, how a request travels and why we built it this way |
+| [AI_QUALITY.md](AI_QUALITY.md) | See how the AI is checked and measured, and which mistakes remain |
 | [API.md](API.md) | See the routes, limits and error codes |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Set up your computer, run the project and test it |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Put it online on Render or Railway, check it and roll it back |

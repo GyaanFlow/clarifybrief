@@ -36,6 +36,14 @@ class Label(StrEnum):
     missing = "missing"
 
 
+class Standing(StrEnum):
+    """What the AI thinks of a point. It can only lower a label: "decided" gives a point no advantage."""
+
+    decided = "decided"
+    undecided = "undecided"
+    background = "background"  # Not a request: news about the client, an old value, or an order to the AI.
+
+
 class Source(StrEnum):
     request = "request"
     reply = "reply"
@@ -45,8 +53,12 @@ class Source(StrEnum):
 # ---- What the AI may return. It has no label field on purpose. ----
 
 
+def _all_required(schema: dict) -> None:
+    schema["required"] = list(schema["properties"])  # The AI may skip a property that is not required.
+
+
 class AiModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_extra=_all_required)
 
 
 class AiPoint(AiModel):
@@ -54,9 +66,10 @@ class AiPoint(AiModel):
     statement: str
     quote: str
     kind: Kind
+    standing: Standing = Standing.decided
 
     # Smaller models can return a listed value in different capitals.
-    @field_validator("category", "kind", mode="before")
+    @field_validator("category", "kind", "standing", mode="before")
     @classmethod
     def lower(cls, value):
         return value.lower() if isinstance(value, str) else value
@@ -142,6 +155,7 @@ class AnalyzeResponse(BaseModel):
     vague_words: list[VagueWord]
     questions: list[Question]
     unused: list[Span] = Field(default_factory=list)  # Client words that no point covers.
+    background: list[Span] = Field(default_factory=list)  # The part of `unused` that the AI read as background.
     quotes_found: int
     rejected: int
     meaning_checked: bool

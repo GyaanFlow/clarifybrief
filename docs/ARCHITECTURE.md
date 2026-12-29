@@ -55,7 +55,7 @@ Never edit `example.json` by hand. If the data shapes or rules change, `tests/ba
 
 ## Model ladder
 
-The smallest model in `CLAUDE_MODELS` answers first. The next model is asked only when the answer is refused, unusable or has problems that our code can prove, or when the model is busy. The answer with the fewest problems is kept. In the meaning check, only the disputed points go to a larger model.
+The smallest model in `CLAUDE_MODELS` answers first. The next model is asked only when the answer is refused, unusable or has problems that our code can prove, or when the model is busy. It gets a list of those problems to repair. The answer with the fewest problems is kept, and the ladder stops when a larger model does no better. A model that hangs is stopped after 30 seconds, so that the next one still has time. [AI_QUALITY.md](AI_QUALITY.md) has the measurements. In the meaning check, only the disputed points go to a larger model.
 
 ## Decisions
 

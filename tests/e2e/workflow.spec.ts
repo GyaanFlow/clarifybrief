@@ -222,6 +222,21 @@ test("words that no point covers can be asked, added or ignored", async ({ page 
   await expect(page.getByRole("listitem").filter({ hasText: "gallery" })).toContainText("Added by you");
 });
 
+test("background words are explained and can still be added", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bakery website" }).click();
+  const message = page.getByLabel("Your client's message");
+  await message.fill(`${await message.inputValue()} Our old site was planned for 1 June.`);
+  await page.getByRole("button", { name: "Check this message" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "Our old site was planned for 1 June" });
+  await expect(row).toContainText("Read as background, not as a request");
+  await expect(page.getByRole("listitem").filter({ hasText: "gallery" })).not.toContainText("Read as background");
+  await shot(page, "2c-background");
+  await page.getByRole("button", { name: "Add to brief: Our old site was planned for 1 June" }).click();
+  await step(page, "Brief");
+  await expect(page.getByRole("listitem").filter({ hasText: "planned for 1 June" })).toContainText("Added by you");
+});
+
 test("a draft saved by an older version still opens", async ({ page }) => {
   await analyse(page);
   await page.evaluate(() => {
