@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
-import type { Draft } from "./draft";
-import { CATEGORY_NAME, type Point, type Span } from "./types";
+import { type Draft, subject } from "./draft";
+import { type Point, type Span } from "./types";
 import { AiWork, Badge, Quote } from "./ui";
 
 const LABELS = [["confirmed", "Confirmed", "bg-ok"], ["unclear", "Unclear", "bg-ask"], ["missing", "Missing", "bg-gap"]] as const;
@@ -119,7 +119,7 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
                   <span className="flex items-start justify-between gap-3">
                     <span>
                       <span className="block text-sm text-soft">
-                        {CATEGORY_NAME[p.category]}{p.kind === "exclusion" && ", not included"}
+                        {subject(p)}{p.kind === "exclusion" && ", not included"}
                         {p.kind === "client_task" && ", from the client"}
                         {p.source === "reply" && ", from the reply"}
                       </span>

@@ -5,7 +5,8 @@ const step = (page: Page, name: string) => page.getByRole("navigation", { name: 
 const box = (page: Page) => page.getByLabel("Your client's message");
 const check = (page: Page) => page.getByRole("button", { name: "Check this message" }).click();
 const reviewed = (page: Page) => expect(page.getByRole("heading", { name: "What we found" })).toBeVisible();
-const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+// Windows gives copied lines back with \r\n.
+const clipboard = (page: Page) => page.evaluate(async () => (await navigator.clipboard.readText()).replaceAll("\r\n", "\n"));
 const changes = (page: Page) => page.getByRole("list", { name: "Suggested changes" }).getByRole("listitem");
 
 async function analyse(page: Page) {
@@ -210,4 +211,26 @@ test("the message to confirm speaks to the client, and the Word file carries the
   await expect(page).toHaveTitle("Brief, Asha / Bakery: ClarifyBrief");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Word file" }).click()]);
   expect(file.suggestedFilename()).toBe("Asha-Bakery-brief.docx");
+});
+
+test("an app has screens to settle, and a used-up day is explained", async ({ page }) => {
+  await page.goto("/");
+  await page.route("**/analyze", (r) => r.fulfill({ status: 429, json: { error: { code: "too_many_today", message: "You have used today's checks. Please come back tomorrow.", request_id: "x", retryable: false, vague_words: [] } } }));
+  await box(page).fill("We need an app and a website for our bakery");
+  await check(page);
+  await expect(page.getByRole("alert")).toContainText("come back tomorrow");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(box(page)).toHaveValue(/our bakery/);
+  await page.unroute("**/analyze");
+  await page.route("**/analyze", async (route) => {
+    const found = await (await route.fetch()).json();
+    const points = found.points.filter((p: { category: string }) => p.category !== "pages");
+    await route.fulfill({ json: { ...found, points: [...points, { id: "missing-pages", category: "pages", kind: "detail", statement: "Which screens are needed", quote: null, spans: [], label: "missing", source: "request", reason: null }] } });
+  });
+  await check(page);
+  await reviewed(page);
+  await step(page, "Brief");
+  await expect(page.getByText("Screens: to be confirmed")).toBeVisible();
+  await page.getByRole("button", { name: "Copy message to confirm" }).click();
+  await expect.poll(() => clipboard(page)).toContain("\n- Screens");
 });

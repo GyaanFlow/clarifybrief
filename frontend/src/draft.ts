@@ -227,10 +227,13 @@ export function briefText(points: Point[]): string {
   ].filter(Boolean).join("\n\n");
 }
 
+/** An app has screens, not pages. The server says so in the point that it adds. */
+export const subject = (p: Point) => (p.label === "missing" && /\bscreens\b/i.test(p.statement) ? "Screens" : CATEGORY_NAME[p.category]);
+
 /** A friendly message that lets the client catch a mistake before the work starts. */
 /** The subject and the point, without saying "Budget" twice or "Other" at all. */
 export function named(p: Point): string {
-  const name = CATEGORY_NAME[p.category];
+  const name = subject(p);
   return p.category === "other" || p.statement.toLowerCase().startsWith(name.toLowerCase()) ? p.statement : `${name}: ${p.statement}`;
 }
 
@@ -257,15 +260,15 @@ export function confirmText(points: Point[]): string {
     part("Details:", rows(s.details)),
     part("From you:", rows(s.client)),
     part("Not included:", rows(s.excluded)),
-    part("Still open:", s.open.map((p) => (p.label === "missing" ? `- ${CATEGORY_NAME[p.category]}` : `- ${toClient(named(p))}`))),
+    part("Still open:", s.open.map((p) => (p.label === "missing" ? `- ${subject(p)}` : `- ${toClient(named(p))}`))),
     "Is anything wrong or missing? Please reply with any changes.",
   ].filter(Boolean).join("\n\n");
 }
 
 const openLine = (p: Point) =>
   p.label === "missing"
-    ? `- ${CATEGORY_NAME[p.category]}: to be confirmed`
-    : `- ${CATEGORY_NAME[p.category]}: to be confirmed (you wrote “${p.quote ?? p.statement}”)`;
+    ? `- ${subject(p)}: to be confirmed`
+    : `- ${subject(p)}: to be confirmed (you wrote “${p.quote ?? p.statement}”)`;
 
 export function checklistText(points: Point[], ticked: string[]): string {
   const s = sections(points);

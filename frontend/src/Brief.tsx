@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { downloadWord } from "./download";
-import { type Change, type Draft, addedPoint, briefText, checklistText, confirmText, edited, readiness, sections } from "./draft";
+import { type Change, type Draft, addedPoint, briefText, checklistText, confirmText, edited, readiness, sections, subject } from "./draft";
 import { CATEGORY_NAME, type Kind, type Point } from "./types";
 import { Badge, CopyButton, Quote } from "./ui";
 
@@ -161,7 +161,7 @@ function Row({ point, change, remove, typed: text, type: setText, tick }: RowPro
         <form onSubmit={(e) => { e.preventDefault(); done(); }} className="flex flex-wrap gap-2">
           <input autoFocus={opened} className="field min-w-0 flex-1 basis-60 py-2" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setText(null)} aria-label={`Edit: ${point.statement}`}
-            placeholder={open ? `${CATEGORY_NAME[point.category]}: type what was agreed` : ""} />
+            placeholder={open ? `${subject(point)}: type what was agreed` : ""} />
           <button className="btn-main">Save</button>
           <button type="button" className="btn-plain" onClick={() => setText(null)}>Cancel</button>
         </form>
@@ -176,7 +176,7 @@ function Row({ point, change, remove, typed: text, type: setText, tick }: RowPro
       )}
       <div className="min-w-0 flex-1 basis-36">
         <p className={`text-lg leading-snug break-words ${tick?.on ? "line-through" : ""}`}>
-          {open ? <><strong>{CATEGORY_NAME[point.category]}:</strong> to be confirmed</> : point.statement}
+          {open ? <><strong>{subject(point)}:</strong> to be confirmed</> : point.statement}
         </p>
         {open && <p className="text-sm break-words text-soft">{point.statement}</p>}
         {point.quote && <p className="mt-1 break-words"><Quote of={point} /></p>}
