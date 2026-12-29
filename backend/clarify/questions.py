@@ -1,8 +1,11 @@
 """Turns unclear and missing points into short questions that a non-technical client can answer."""
 
+import re
+
 from .builder import NOT_DECIDED
-from .models import Category, Label, Point, Question
+from .models import Category, Label, Point, Question, Span
 from .rules import CONFLICT_REASON
+from .text import find_quote, mask_contacts
 
 # Priority, question, options.
 _MISSING: dict[Category, tuple[int, str, tuple[str, ...]]] = {
@@ -71,6 +74,23 @@ def questions_for(points: list[Point]) -> list[Question]:
             asked.add(ask)
         questions[q.id] = q
     return sorted(questions.values(), key=lambda q: -q.priority)
+
+
+def repeated_in(reply: str, questions: list[Question]) -> list[Span]:
+    """Where a client's reply repeats our own words. Those words prove nothing about what the client wants."""
+    found: list[Span] = []
+    for q in questions:
+        text = mask_contacts(q.text)
+        # A client may keep only the last sentence of a question. Very short ones could be the client's own words.
+        parts = [p for p in re.split(r"(?<=[.?!])\s+", text) if len(p.split()) >= 4]
+        for part in {text, *parts}:
+            found += find_quote(reply, part)
+        if len(q.options) > 1:
+            # Only the whole list is ours. One option alone is an answer.
+            between = r"[^\w]*(?:[a-h]\))?[^\w]*"
+            listed = between.join(re.escape(mask_contacts(o)) for o in q.options)
+            found += [Span(start=m.start(), end=m.end()) for m in re.finditer(rf"(?:\ba\)\s*)?{listed}(?!\w)", reply, re.I)]
+    return found
 
 
 def merge(points: list[Point], from_plans: list[Question]) -> list[Question]:

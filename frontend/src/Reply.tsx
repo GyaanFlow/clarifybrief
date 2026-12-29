@@ -21,6 +21,12 @@ export function Reply({ draft, busy, error, meaningChecked, setReply, submit, de
     <section aria-labelledby="reply-title" className="mx-auto max-w-3xl">
       <h1 id="reply-title" className="text-3xl font-bold">Update the brief from the reply</h1>
       <p className="mt-2 text-soft">Paste what your client answered. Nothing changes until you accept it.</p>
+      {draft.sent.length > 0 && (
+        <details className="card mt-4 px-4 py-2">
+          <summary className="min-h-6 cursor-pointer font-semibold">Questions you sent ({draft.sent.length})</summary>
+          <ol className="mt-2 space-y-1">{draft.sent.map((q, i) => <li key={q.id} className="break-words">{i + 1}. {q.text}</li>)}</ol>
+        </details>
+      )}
       <label htmlFor="reply" className="mt-6 block font-semibold">Your client's reply</label>
       <textarea id="reply" className="field mt-2 h-40 resize-y" value={reply} disabled={busy}
         onChange={(e) => setReply(e.target.value)} placeholder="For example: Budget is $900. My sister approves everything." />

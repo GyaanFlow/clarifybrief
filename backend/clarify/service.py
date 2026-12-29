@@ -8,7 +8,7 @@ from .builder import SIZES, compare
 from .models import (
     AnalyzeResponse, BuilderResponse, Label, ModelUse, Point, Proposal, Question, ReplyResponse, Source,
 )  # fmt: skip
-from .questions import merge, questions_for
+from .questions import merge, questions_for, repeated_in
 from .text import mask_contacts, sentence_around
 from .words import find_vague
 
@@ -100,10 +100,11 @@ async def read_reply(
     claude: Claude, message: str, points: list[Point], questions: list[Question], reply: str
 ) -> ReplyResponse:
     masked = mask_contacts(reply)
+    repeated = repeated_in(masked, questions)
     trace: list[ModelUse] = []
     answer = await claude.read_reply(
         mask_contacts(message), points, questions, masked, trace,
-        lambda a: quality.point_problems(masked, a.updates, look_for_gaps=False),
+        lambda a: quality.reply_problems(masked, a.updates, repeated),
     )  # fmt: skip
     known = {p.id: p for p in points}
 
@@ -111,7 +112,9 @@ async def read_reply(
     rejected = 0
     asked: dict[str, str] = {}
     for n, update in enumerate(answer.updates, 1):
-        checked = rules.check_points(masked, [update], original=reply, source=Source.reply, prefix=f"reply{n}-")
+        checked = rules.check_points(
+            masked, [update], original=reply, source=Source.reply, prefix=f"reply{n}-", repeated=repeated
+        )
         rejected += checked.rejected
         for after in checked.points:
             if update.question_number and 1 <= update.question_number <= len(questions):

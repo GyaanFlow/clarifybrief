@@ -10,11 +10,12 @@ interface Props {
   run: () => void;
   setShowAll: (on: boolean) => void;
   setQuestions: (q: Question[]) => void;
+  setSent: (q: Question[]) => void;
   go: (s: Draft["step"]) => void;
   say: (s: string) => void;
 }
 
-export function Questions({ draft, busy, error, run, setShowAll, setQuestions, go, say }: Props) {
+export function Questions({ draft, busy, error, run, setShowAll, setQuestions, setSent, go, say }: Props) {
   const { questions, showAll, builder } = draft;
   const shown = showAll ? questions : questions.slice(0, 5);
   return (
@@ -50,7 +51,7 @@ export function Questions({ draft, busy, error, run, setShowAll, setQuestions, g
           )}
           {questions.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-3">
-              <CopyButton text={questionsText(shown)} say={say}>Copy {shown.length} {shown.length === 1 ? "question" : "questions"}</CopyButton>
+              <CopyButton text={questionsText(shown)} say={say} copied={() => setSent(shown)}>Copy {shown.length} {shown.length === 1 ? "question" : "questions"}</CopyButton>
               <button className="btn-plain" onClick={() => go("Reply")}>I have the client's reply</button>
             </div>
           )}

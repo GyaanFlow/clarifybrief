@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 
 from .models import AiPoint, Category, Kind, Label, Point, Source, Span, VagueWord
-from .text import find_quote, sentence_around, words_before
+from .text import find_quote, sentence_around, without_list_numbers, words_before
 from .words import HEDGES, NEGATION, find_vague
 
 # ---- Numbers and dates ----
@@ -98,8 +98,10 @@ NOT_IN_WORDS = "A number, date or currency in this point is not in the client's 
 _LOOSE_COMPARISON = re.compile(r"\b(?:same as|similar to|something like|just like)\b", re.I)
 
 
-def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> str | None:
+def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind, in_reply: bool) -> str | None:
     quote = text[spans[0].start : spans[0].end]
+    if in_reply:
+        quote = without_list_numbers(quote)
     before = [words_before(text, s) for s in spans]
 
     if not _numbers_match(point.statement, quote):
@@ -147,13 +149,29 @@ class Checked:
     rejected: int = 0
 
 
+def _own_words(text: str, span: Span, repeated: list[Span]) -> bool:
+    """False when a quote from a reply holds only our own repeated question, or only a list number."""
+    chars = list(without_list_numbers(text[span.start : span.end]))
+    for r in repeated:
+        for i in range(max(r.start, span.start), min(r.end, span.end)):
+            chars[i - span.start] = " "
+    return any(c.isalnum() for c in chars)
+
+
 def check_points(
-    text: str, ai_points: list[AiPoint], *, original: str | None = None, source: Source = Source.request, prefix: str = "p"
-) -> Checked:
-    """Label each suggestion. `text` is what the AI saw; `original` has contact details still visible."""
+    text: str, ai_points: list[AiPoint], *, original: str | None = None, source: Source = Source.request,
+    prefix: str = "p", repeated: list[Span] | None = None,
+) -> Checked:  # fmt: skip
+    """Label each suggestion. `text` is what the AI saw; `original` has contact details still visible.
+
+    `repeated` marks the parts of a reply that only repeat the questions we sent.
+    """
+    in_reply = source == Source.reply
     result = Checked()
     for n, ai_point in enumerate(ai_points, 1):
         spans = find_quote(text, ai_point.quote)
+        if in_reply:
+            spans = [s for s in spans if _own_words(text, s, repeated or [])]
         if not spans or not ai_point.statement.strip():
             result.rejected += 1
             continue
@@ -168,7 +186,7 @@ def check_points(
         vague = find_vague(quote)
         if vague and vague[0].word == quote and category == Category.other:
             category = vague[0].category
-        reason = _why_unclear(text, ai_point, spans, kind)
+        reason = _why_unclear(text, ai_point, spans, kind, in_reply)
         result.points.append(
             Point(
                 id=f"{prefix}{n}",
@@ -193,6 +211,8 @@ CONFLICT_REASON = "The client gave two different answers for this."
 
 def value_of(point: Point) -> tuple:
     text = point.quote or point.statement
+    if point.source == Source.reply:
+        text = without_list_numbers(text)
     return (frozenset(numbers_in(text)), frozenset(_dates_in(text)))
 
 

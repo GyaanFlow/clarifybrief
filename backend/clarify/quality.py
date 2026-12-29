@@ -6,7 +6,7 @@ Each function counts problems that code can prove. Zero means that the small mod
 import re
 
 from .builder import DECISIONS, AiPlan
-from .models import AiPoint, Kind, Point
+from .models import AiPoint, Kind, Point, Source, Span
 from .rules import NOT_IN_WORDS, check_points
 from .text import HIDDEN
 from .words import NEGATION
@@ -22,17 +22,20 @@ def _overlooked(text: str, spans: list[tuple[int, int]]) -> int:
     return sum(not any(a <= m.start() and m.end() <= b for a, b in spans) for m in marks)
 
 
-def point_problems(text: str, points: list[AiPoint], look_for_gaps: bool = True) -> int:
+def reply_problems(text: str, updates: list[AiPoint], repeated: list[Span]) -> int:
+    checked = check_points(text, updates, source=Source.reply, repeated=repeated)
+    return checked.rejected + sum(p.reason == NOT_IN_WORDS for p in checked.points)
+
+
+def point_problems(text: str, points: list[AiPoint]) -> int:
     checked = check_points(text, points)
     problems = checked.rejected + sum(p.reason == NOT_IN_WORDS for p in checked.points)
     if not points:
         # A long text with no points may be a miss. A short one, such as "Hello", is not.
         return int(len(text.replace(HIDDEN, "").split()) >= 8)
-    if look_for_gaps:
-        # A quote can start just after "no", so a gap this small still counts as covered.
-        spans = [(max(0, s.start - 12), s.end + 1) for p in checked.points for s in p.spans]
-        problems += _overlooked(text, spans)
-    return problems
+    # A quote can start just after "no", so a gap this small still counts as covered.
+    spans = [(max(0, s.start - 12), s.end + 1) for p in checked.points for s in p.spans]
+    return problems + _overlooked(text, spans)
 
 
 def plan_problems(plan: AiPlan, points: list[Point]) -> int:

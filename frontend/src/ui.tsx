@@ -19,9 +19,12 @@ export function Badge({ point }: { point: Pick<Point, "label" | "source"> }) {
   );
 }
 
-export function CopyButton({ text, children, say }: { text: string; children: ReactNode; say: (s: string) => void }) {
+interface CopyProps { text: string; children: ReactNode; say: (s: string) => void; copied?: () => void }
+
+export function CopyButton({ text, children, say, copied }: CopyProps) {
   const [state, setState] = useState<"" | "copied" | "blocked">("");
   async function copy() {
+    copied?.(); // Also when copying is blocked, because the visitor then copies the text by hand.
     try {
       await navigator.clipboard.writeText(text);
       setState("copied");
