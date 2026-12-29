@@ -1,11 +1,13 @@
 """Evidence Lock: ordinary code that decides every label. The AI has no say in this file."""
 
+import calendar
 import re
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 
 from . import hindi
 from .models import AiPoint, Category, Kind, Label, Point, Source, Span, Standing, VagueWord
-from .text import around, find_quote, sentence_around, without_list_numbers, words_before
+from .text import around, find_quote, sentence_around, show_hidden, without_list_numbers, words_before
 from .words import (
     AFTER_HEDGE, CONDITION, DOUBT_AFTER, FILLER, HEDGES, LATER, NEGATION, NEW_CLAUSE, NO_AFTER, PAST, REPLACED, TOO_MUCH, find_vague,
 )  # fmt: skip
@@ -77,8 +79,50 @@ def _numbers_match(statement: str, quote: str) -> bool:
     )
 
 
+_DAY_MONTH = re.compile(rf"(?<![\d,.])(\d{{1,2}})\s*(?:st|nd|rd|th)?\s*(?:of\s+)?{_MONTH.pattern}(?:\W{{1,3}}(\d{{4}})(?!\d))?", re.I)
+_MONTH_DAY = re.compile(rf"{_MONTH.pattern}\s*(\d{{1,2}})(?:st|nd|rd|th)?(?![\d:])(?:\W{{1,3}}(\d{{4}})(?!\d))?", re.I)
+_MONTH_YEAR = re.compile(rf"{_MONTH.pattern}\W{{1,3}}(\d{{4}})(?!\d)", re.I)
+_NUMBER_DATE = re.compile(r"(?<![\d./-])(?:(?P<y>\d{4})-(?P<m>\d{1,2})-(?P<d>\d{1,2})|(?P<a>\d{1,2})([./-])(?P<b>\d{1,2})\5(?P<year>\d{4}|\d{2}))(?![\d/-])")
+
+
+def today() -> date:
+    """The date in India, where most visitors are. A date counts as past one day later, so it is right everywhere."""
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+
+
+def _days_in(quote: str) -> list[tuple[int, int, int | None]]:
+    """Every (day, month, year) in the quote. The day is 0 when only a month and a year are given."""
+    def month(name: str) -> int:
+        return [name.lower().startswith(x) for x in _MONTHS].index(True) + 1
+
+    found = []
+    for pattern, order in ((_DAY_MONTH, (1, 2, 3)), (_MONTH_DAY, (2, 1, 3)), (_MONTH_YEAR, (None, 1, 2))):
+        for m in pattern.finditer(quote):
+            day, name, year = (m.group(i) if i else None for i in order)
+            found.append((int(day or 0), month(name), int(year) if year else None))
+        quote = pattern.sub(lambda m: " " * len(m.group()), quote)
+    for m in _NUMBER_DATE.finditer(quote):
+        if m["y"]:
+            found.append((int(m["d"]), int(m["m"]), int(m["y"])))
+            continue
+        a, b, year = int(m["a"]), int(m["b"]), int(m["year"]) + (2000 if len(m["year"]) == 2 else 0)
+        found.append((b, a, year) if b > 12 >= a else (a, b, year))
+    return found
+
+
+def _impossible_or_past(quote: str) -> str | None:
+    for day, month, year in _days_in(quote):
+        if not 1 <= month <= 12 or day > calendar.monthrange(year or 2028, month)[1] or (year is not None and not 1 <= year <= 9999):
+            return "This date does not exist in the calendar."
+        if year and date(year, month, day or calendar.monthrange(year, month)[1]) < today() - timedelta(days=1):
+            return "This date is already in the past."
+    return None
+
+
 def _date_problem(quote: str) -> str | None:
     quote = hindi.plain(quote)
+    if problem := _impossible_or_past(quote):
+        return problem
     if _MONTH_WITH_DAY.search(quote) or _ISO_DATE.search(quote):
         return None
     slash = _SLASH_DATE.search(quote)
@@ -102,6 +146,7 @@ _INFO_QUESTION = re.compile(
     re.I,
 )
 UNDECIDED = "The client does not seem to have decided this yet."
+HIDDEN_PART = "This has a phone number or an email address, which the AI could not see. Check it yourself."
 NOT_IN_WORDS = "A number, date or currency in this point is not in the client's words."
 _LOOSE_COMPARISON = re.compile(r"\b(?:same as|similar to|something like|just like)\b", re.I)
 
@@ -234,6 +279,9 @@ _NEVER_BUILT = {Category.audience, Category.style, Category.start_date, Category
                 Category.approval, Category.done}  # fmt: skip
 
 
+MAX_SPANS = 50  # A word can be repeated hundreds of times. Point allows this many places.
+
+
 @dataclass
 class Checked:
     points: list[Point] = field(default_factory=list)
@@ -261,7 +309,7 @@ def check_points(
     in_reply = source == Source.reply
     result = Checked()
     for n, ai_point in enumerate(ai_points, 1):
-        spans = find_quote(text, ai_point.quote)
+        spans = find_quote(text, ai_point.quote)[:MAX_SPANS]
         if in_reply:
             spans = [s for s in spans if _own_words(text, s, repeated or [])]
         if not spans or not ai_point.statement.strip():
@@ -299,13 +347,16 @@ def check_points(
         if vague and vague[0].word == quote and category == Category.other:
             category = vague[0].category
         reason = _why_unclear(text, ai_point, spans, kind, in_reply)
+        shown = (original or text)[spans[0].start : spans[0].end]
+        if shown != quote:
+            reason = reason or HIDDEN_PART
         result.points.append(
             Point(
                 id=f"{prefix}{n}",
                 category=category,
                 kind=kind,
-                statement=ai_point.statement.strip()[:1000],
-                quote=(original or text)[spans[0].start : spans[0].end],
+                statement=(ai_point.statement.strip() if shown == quote else show_hidden(ai_point.statement.strip(), quote, shown))[:1000],
+                quote=shown,
                 spans=spans,
                 label=Label.unclear if reason else Label.confirmed,
                 source=source,
@@ -323,6 +374,7 @@ def _join_lone_doubts(points: list[Point]) -> None:
         if near:
             owner = min(near, key=lambda p: abs(p.spans[0].start - lone.spans[0].start))
             owner.spans += [s for s in lone.spans if not any(o.start < s.end and s.start < o.end for o in owner.spans)]
+            del owner.spans[MAX_SPANS:]
             points.remove(lone)
 
 

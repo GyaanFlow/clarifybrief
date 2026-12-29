@@ -16,15 +16,55 @@ _UNSEEN = "\u093c\u200b\u200c\u200d"
 _SAME |= {chr(0x958 + i): c for i, c in enumerate("कखगजडढफय")}
 
 HIDDEN = "\u2022"
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_MOBILE = re.compile(r"(?<![\w.,])(?:(?:\+|00)?91[\s-]{0,2}|0)?[6-9]\d{4}[\s-]?\d{5}(?!\w)")
 _PHONE = re.compile(r"(?<![\w.,])\+?\(?\d(?:[\s().-]{0,2}\d){9,14}(?!\w)")
+
+# Numbers that a client needs to see in the brief. They are set aside before looking for phone numbers.
+_DAY, _MONTH_NUMBER = r"(?:0?[1-9]|[12]\d|3[01])", r"(?:0?[1-9]|1[0-2])"
+_SUM = r"\d[\d,]{2,9}(?:\.\d{1,2})?"
+_SUMS = rf"{_SUM}(?:\s?[-\u2013\u2014]\s?{_SUM})?(?![\d-])"
+_NOT_PHONE = re.compile(
+    rf"(?<![\d+./-])(?:{_DAY}([./-]){_MONTH_NUMBER}\1|{_MONTH_NUMBER}([./-]){_DAY}\2)(?:(?:19|20)\d\d|\d\d)(?![./-]?\d)"  # 20.03.2027
+    rf"|(?<![\d+./-])(?:19|20)\d\d([./-]){_MONTH_NUMBER}\3{_DAY}(?!\d)"  # 2027-03-20
+    r"|(?<![\d:])\d{1,2}:\d\d(?::\d\d)?(?!\d)"  # 10:30
+    rf"|(?:[$\u20ac\u00a3\u20b9]|\b(?:rs\.?|inr|usd|eur|gbp|aed)(?=[\s\d]))\s?{_SUMS}"  # Rs 100000-150000
+    rf"|\b(?:budget|bajat|\u092c\u091c\u091f)(?:\s*(?:is|of|:|=|-|hai|around|about|approx\.?|upto|up to|between)){{0,3}}\s*{_SUMS}"
+    rf"|(?<![\w+.,-]){_SUMS}\s?(?:/-|(?:rupees?|rupa(?:y|iy)?[ae]y?e?|rs|inr|dollars?|usd|euros?|eur|pounds?|gbp|aed)\b(?!\.?\s?\d)"
+    r"|\u0930\u0941\u092a\u092f\u0947|\u0930\u0941\u092a\u090f|\u0930\u0941\u092a\u092f\u0947)",
+    re.I,
+)
+# "25000 30000", "1080 1920 1200 628" and "2024 2025 2026": round amounts, picture sizes and years.
+_SIZES = {320, 360, 375, 390, 414, 480, 500, 512, 600, 627, 628, 630, 640, 675, 720, 768, 800, 900, 960, 1000, 1024, 1080, 1200, 1280, 1350,
+          1366, 1440, 1500, 1536, 1600, 1920, 2048, 2160, 2560, 3840}  # fmt: skip
+
+
+def _is_list(number: str) -> bool:
+    groups = re.findall(r"\d+", number)
+    if "+" in number or "(" in number or any(g.startswith("0") for g in groups):
+        return False
+    if len(groups) == 1:
+        return number.endswith("000000")
+    values = [int(g) for g in groups]
+    round_sums = all(len(g) >= 4 and g.endswith("00") for g in groups)
+    known = len(groups) >= 3 and all(v in _SIZES or 1900 <= v <= 2099 for v in values)
+    counting = len(groups) >= 4 and values[-1] < 1000 and all(a < b for a, b in zip(values, values[1:]))
+    return round_sums or known or counting
 
 
 def mask_contacts(text: str) -> str:
     """Replace emails and phone numbers with dots of the same length, so positions still match."""
-    for pattern in (_EMAIL, _PHONE):
-        text = pattern.sub(lambda m: HIDDEN * len(m.group()), text)
-    return text
+    text = _EMAIL.sub(lambda m: HIDDEN * len(m.group()), text)
+    seen = _NOT_PHONE.sub(lambda m: "\0" * len(m.group()), text)
+    for pattern in (_MOBILE, _PHONE):
+        seen = pattern.sub(lambda m: ("\0" if _is_list(m.group()) else HIDDEN) * len(m.group()), seen)
+    return "".join(HIDDEN if s == HIDDEN else t for s, t in zip(seen, text, strict=True))
+
+
+def show_hidden(statement: str, masked: str, original: str) -> str:
+    """The AI repeats hidden contact details as dots. The visitor's own text can show them again."""
+    runs = iter([original[m.start() : m.end()] for m in re.finditer(f"{HIDDEN}+", masked)])
+    return re.sub(f"{HIDDEN}+", lambda m: next(runs, m.group()), statement)
 
 
 def _normalise(text: str) -> tuple[str, list[int]]:

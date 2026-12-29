@@ -26,21 +26,25 @@ async def _check_meaning(
         return False
     if not confirmed:
         return True
-    pairs = [{"id": p.id, "point": p.statement, "quote": mask_contacts(p.quote or "")} for p in confirmed]
-    for pair in pairs:
-        point = next(p for p in confirmed if p.id == pair["id"])
-        pair["sentence"] = mask_contacts(sentence_around(view or text, point.spans[0]))
+    # Hidden in the whole text, where the words around a number tell an amount from a phone number.
+    masked = mask_contacts(text)
+    pairs = []
+    for point in confirmed:
+        span = point.spans[0]
+        pair = {"id": point.id, "point": point.statement, "quote": masked[span.start : span.end],
+                "sentence": sentence_around(view or masked, span)}  # fmt: skip
+        pairs.append(pair)
         if point.earlier:
             pair["note"] = mask_contacts(f"The client said “{'”, “'.join(point.earlier)}” before. This later message replaces it, so that is no contradiction.")
         if asked and pair["id"] in asked:
             pair["question"] = asked[pair["id"]]
     try:
-        verdicts = await claude.supports(pairs, mask_contacts(text), trace)
+        verdicts = await claude.supports(pairs, masked, trace)
         # The small model says some points are not proven: only those go to a larger model for a second opinion.
         disputed = [pair for pair in pairs if verdicts.get(pair["id"]) is False]
         if disputed and len(claude.models) > 1:
             try:
-                verdicts |= await claude.supports(disputed, mask_contacts(text), trace, start=1)
+                verdicts |= await claude.supports(disputed, masked, trace, start=1)
             except AiUnavailable:
                 pass  # Keep the stricter answer.
     except AiUnavailable:
