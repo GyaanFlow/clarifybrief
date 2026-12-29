@@ -1,12 +1,13 @@
-"""The three jobs of the product, without any web code."""
+"""The jobs of the product, without any web code."""
 
 import asyncio
 
-from . import conversation, quality, rules
+from . import conversation, hindi, quality, rules
 from .ai import AiUnavailable, Claude
 from .builder import SIZES, compare
 from .models import (
-    AnalyzeResponse, BuilderResponse, Label, ModelUse, Point, Proposal, Question, ReplyResponse, Source,
+    AnalyzeResponse, BuilderResponse, Kind, Label, ModelUse, Point, Proposal, Question, Relation, ReplyResponse, ScopeItem,
+    ScopeResponse, Source, Verdict,
 )  # fmt: skip
 from .questions import is_about, merge, questions_for, repeated_in
 from .text import mask_contacts, sentence_around, without_list_numbers
@@ -160,3 +161,56 @@ async def read_reply(
 
     meaning_checked = await _check_meaning(claude, reply, [p.after for p in proposals], trace, asked)
     return ReplyResponse(proposals=proposals, rejected=rejected, meaning_checked=meaning_checked, ai_calls=trace)
+
+
+def _verdict(before: Point | None, after: Point, relation: Relation) -> Verdict:
+    """Code compares the values, so a new amount or date can never pass as agreed."""
+    if before is None or relation == Relation.new:
+        return Verdict.new
+    if before.label != Label.confirmed:
+        return Verdict.open
+    agreed = rules.numbers_in(f"{before.statement} {before.quote or ''}") | hindi.counts_in(before.quote or "")
+    differs = (
+        (before.kind == Kind.exclusion) != (after.kind == Kind.exclusion)
+        or not rules.numbers_in(after.statement) - {1.0} <= agreed
+        or (after.category in rules.ONE_VALUE and rules.value_of(before) != rules.value_of(after))
+    )
+    return Verdict.changes if differs or relation == Relation.changes else Verdict.agreed
+
+
+async def check_scope(claude: Claude, points: list[Point], later: str) -> ScopeResponse:
+    """Scope Guard: what a later message adds to the agreed brief. Doubt always counts as possible extra work."""
+    masked = mask_contacts(later)
+    trace: list[ModelUse] = []
+    answer = await claude.compare_with_brief(points, masked, trace, lambda a: quality.reply_problems(masked, a.requests, []))
+    known = {p.id: p for p in points}
+    items: list[ScopeItem] = []
+    seen: list[Point] = []
+    background, rejected = [], 0
+    for n, request in enumerate(answer.requests, 1):
+        checked = rules.check_points(masked, [request], original=later, source=Source.reply, prefix=f"later{n}-")
+        rejected += checked.rejected
+        background += checked.background
+        for after in checked.points:
+            before = known.get(request.target_id or "")
+            seen.append(after)
+            items.append(ScopeItem(id=after.id, verdict=_verdict(before, after, request.relation), before=before, after=after))
+
+    agreed = [i for i in items if i.verdict == Verdict.agreed]
+    if agreed:
+        pairs = [
+            {"id": i.id, "point": i.after.statement, "sentence": mask_contacts(sentence_around(later, i.after.spans[0])),
+             "quote": f"{i.before.statement} ({mask_contacts(i.before.quote or 'added by the builder')})"}  # fmt: skip
+            for i in agreed
+        ]
+        try:
+            covered = await claude.covered(pairs, points, trace)
+        except AiUnavailable:
+            covered = {}
+        for i in agreed:
+            if covered.get(i.id) is not True:
+                i.verdict = Verdict.unsure
+    order = [Verdict.changes, Verdict.new, Verdict.unsure, Verdict.open, Verdict.agreed]
+    items.sort(key=lambda i: order.index(i.verdict))
+    unused = sorted([*rules.unused_parts(masked, seen, background), *background], key=lambda s: s.start)
+    return ScopeResponse(items=items, unused=unused, rejected=rejected, ai_calls=trace)

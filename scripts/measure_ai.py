@@ -3,6 +3,7 @@
 From the main folder, with ANTHROPIC_API_KEY in .env:
     python scripts/measure_ai.py                  20 requests that may be used for tuning, 3 times each
     python scripts/measure_ai.py --kept-aside     the 10 requests that are kept aside
+    python scripts/measure_ai.py --set hindi      Hindi and Hinglish. Other sets: chats, scope
     python scripts/measure_ai.py --save out.json  also writes every result to a file
 """
 
@@ -18,9 +19,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "tests" / "ai")]
 
 from cases import CASES, KEPT_ASIDE  # noqa: E402
+from new_cases import CHATS, HINDI, SCOPE  # noqa: E402
 from clarify.ai import AiUnavailable, Claude  # noqa: E402
-from clarify.models import Label, Question  # noqa: E402
-from clarify.service import analyze, read_reply  # noqa: E402
+from clarify.models import Label, Point, Question  # noqa: E402
+from clarify.service import analyze, check_scope, read_reply  # noqa: E402
 from clarify.settings import get_settings  # noqa: E402
 
 # Dollars for one million tokens, input and output: platform.claude.com, checked on 29 December 2026.
@@ -91,11 +93,50 @@ def score_reply(case: dict, proposals: list) -> tuple[Counter, list[str]]:
     return n, wrong
 
 
-async def run(claude: Claude, case: dict) -> dict:
+def score_scope(case: dict, items: list) -> tuple[Counter, list[str]]:
+    n, wrong = Counter(), []
+    for words, accepted in case["verdicts"].items():
+        found = [i for i in items if has(i.after, words)]
+        n["verdict:total"] += 1
+        right = any(i.verdict.value in accepted for i in found)
+        n["verdict:right"] += right
+        if not right:
+            wrong.append(f"verdict: {words} <- {[(i.verdict.value, i.after.statement, i.before and i.before.statement) for i in found]}")
+        if "agreed" not in accepted:
+            n["free:total"] += 1
+            free = [i.after.statement for i in found if i.verdict.value == "agreed"]
+            n["free:right"] += not free
+            if free:
+                wrong.append(f"extra work called agreed: {words} <- {free}")
+    if case.get("none"):
+        n["verdict:total"] += 1
+        n["verdict:right"] += not items
+        if items:
+            wrong.append(f"verdict: requests in a message that asks for nothing: {[i.after.statement for i in items]}")
+    return n, wrong
+
+
+async def run_scope(claude: Claude, case: dict) -> dict:
     out = {"case": case["name"], "error": None, "calls": []}
     started = time.monotonic()
     try:
-        result = await analyze(claude, case["message"])
+        result = await check_scope(claude, [Point(**p) for p in case["brief"]], case["later"])
+        n, wrong = score_scope(case, result.items)
+        out |= {"seconds": time.monotonic() - started, "score": dict(n), "wrong": wrong,
+                "calls": [c.model_dump() for c in result.ai_calls],
+                "points": [f"{i.verdict.value} {i.after.statement!r} {i.after.quote!r} {i.after.label.value}" for i in result.items]}  # fmt: skip
+    except AiUnavailable as e:
+        out["error"] = e.code
+    return out
+
+
+async def run(claude: Claude, case: dict) -> dict:
+    if "later" in case:
+        return await run_scope(claude, case)
+    out = {"case": case["name"], "error": None, "calls": []}
+    started = time.monotonic()
+    try:
+        result = await analyze(claude, case["message"], case.get("me"))
         out["seconds"] = time.monotonic() - started
         n, wrong = score_request(case, result.points)
         out["calls"] += result.ai_calls
@@ -130,8 +171,10 @@ async def main() -> None:
     args.add_argument("--kept-aside", action="store_true")
     args.add_argument("--only", default="")
     args.add_argument("--save", default="")
+    args.add_argument("--set", default="english", choices=["english", "hindi", "chats", "scope"])
     a = args.parse_args()
-    cases = [c for c in CASES if (c["name"] in KEPT_ASIDE) == a.kept_aside and a.only in c["name"]]
+    every = {"english": CASES, "hindi": HINDI, "chats": CHATS, "scope": SCOPE}[a.set]
+    cases = [c for c in every if (c["name"] in KEPT_ASIDE or bool(c.get("kept"))) == a.kept_aside and a.only in c["name"]]
     settings = get_settings().model_copy(update={"ai_calls_per_day": 100_000})
     claude = Claude(settings)
     slots = asyncio.Semaphore(6)
@@ -151,15 +194,16 @@ async def main() -> None:
             print(f"  {name} x{times}  {note}")
     print()
     names = {"found": "Clear facts found", "confirmed": "Clear facts Confirmed", "safe": "Never wrongly Confirmed",
-             "doubt": "Doubts shown as Unclear", "missing": "Missing subjects right", "reply": "Reply changes right"}  # fmt: skip
+             "doubt": "Doubts shown as Unclear", "missing": "Missing subjects right", "reply": "Reply changes right",
+             "verdict": "Scope verdicts right", "free": "Extra work never called agreed"}  # fmt: skip
     for key, title in names.items():
         if total[f"{key}:total"]:
-            print(f"{title:26}{total[f'{key}:right']:5} of {total[f'{key}:total']:<5}{total[f'{key}:right'] / total[f'{key}:total']:7.1%}")
+            print(f"{title:32}{total[f'{key}:right']:5} of {total[f'{key}:total']:<5}{total[f'{key}:right'] / total[f'{key}:total']:7.1%}")
     calls = [c for r in results for c in r["calls"]]
     seconds = sorted(r["seconds"] for r in results if "seconds" in r)
-    print(f"{'Failed requests':26}{sum(bool(r['error']) for r in results):5} of {len(results)}")
-    print(f"{'Seconds, middle and worst':26}{seconds[len(seconds) // 2]:5.1f}, {seconds[-1]:.1f}")
-    print(f"{'Cost for each request':26}${sum(map(cost, calls)) / len(results):.5f}, total ${sum(map(cost, calls)):.3f}")
+    print(f"{'Failed requests':32}{sum(bool(r['error']) for r in results):5} of {len(results)}")
+    print(f"{'Seconds, middle and worst':32}{seconds[len(seconds) // 2]:5.1f}, {seconds[-1]:.1f}")
+    print(f"{'Cost for each request':32}${sum(map(cost, calls)) / len(results):.5f}, total ${sum(map(cost, calls)):.3f}")
     print("Calls:", dict(Counter(f"{c['job']}/{c['model'].split('-')[1]}/{c['result']}" for c in calls)))
     if a.save:
         Path(a.save).write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")

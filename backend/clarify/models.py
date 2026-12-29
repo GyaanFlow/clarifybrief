@@ -99,6 +99,21 @@ class AiUpdates(AiModel):
     updates: list[AiUpdate]
 
 
+class Relation(StrEnum):
+    same = "same"
+    new = "new"
+    changes = "changes"
+
+
+class AiRequest(AiPoint):
+    target_id: str | None
+    relation: Relation
+
+
+class AiRequests(AiModel):
+    requests: list[AiRequest]
+
+
 # ---- What the website sends and receives. ----
 
 
@@ -235,6 +250,33 @@ class ReplyResponse(BaseModel):
     proposals: list[Proposal]
     rejected: int
     meaning_checked: bool
+    ai_calls: list[ModelUse] = Field(default_factory=list)
+
+
+class Verdict(StrEnum):
+    agreed = "agreed"  # The brief already covers it.
+    changes = "changes"  # It differs from something agreed.
+    new = "new"  # Nothing in the brief covers it.
+    open = "open"  # It is about something that the brief still lists as open.
+    unsure = "unsure"  # The AI called it agreed, but the check did not.
+
+
+class ScopeRequest(BaseModel):
+    points: list[Point] = Field(max_length=150)
+    later: str = Field(max_length=100_000)
+
+
+class ScopeItem(BaseModel):
+    id: str
+    verdict: Verdict
+    before: Point | None
+    after: Point
+
+
+class ScopeResponse(BaseModel):
+    items: list[ScopeItem]
+    unused: list[Span]
+    rejected: int
     ai_calls: list[ModelUse] = Field(default_factory=list)
 
 

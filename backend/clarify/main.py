@@ -18,7 +18,7 @@ from .ai import AiUnavailable, Claude
 from .models import (
     MAX_MESSAGE, AnalyzeRequest, AnalyzeResponse, BuilderRequest, BuilderResponse, ConversationRequest,
     ConversationResponse, ErrorBody, ErrorResponse,
-    ReplyRequest, ReplyResponse, VagueWord,
+    ReplyRequest, ReplyResponse, ScopeRequest, ScopeResponse, VagueWord,
 )  # fmt: skip
 from .settings import Settings, get_settings
 from .words import find_vague
@@ -171,6 +171,10 @@ def create_app(settings: Settings | None = None, claude: Claude | None = None) -
         message = service.clients_words(_project(body.message, body.me), body.me)
         answer = _text(body.reply, "your client's reply")
         return await service.read_reply(claude, message, body.points, body.questions, answer)
+
+    @app.post("/scope")
+    async def scope(body: ScopeRequest) -> ScopeResponse:
+        return await service.check_scope(claude, body.points, _text(body.later, "your client's later message"))
 
     if Path(settings.frontend_dist).is_dir():
         app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="website")

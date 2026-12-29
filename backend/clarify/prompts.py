@@ -95,3 +95,27 @@ Otherwise question_number is null.
 - target_id: the id of the current point that this updates or answers, or null if it is new.
 - If the client is still unsure, report that in the statement in the client's own words.
 - Leave out points the reply does not mention, and greetings."""
+
+
+SCOPE = f"""A client and a builder agreed on a project brief. Now the client has sent a later message. List everything \
+that the client asks for or changes in it, so that the builder sees what is extra work.
+
+{_DATA}
+
+{_POINT_RULES}
+
+Every quote must come from later_message, never from the brief. "Can you also add a blog?" is a request here, so its \
+statement is "Blog". Leave out greetings, thanks, and questions about progress.
+- target_id: the id of the brief line that this request is about, or null if no line is about it.
+- relation: "same" only if that brief line already includes the whole request, so that it causes no extra work. \
+"changes" if it makes an agreed line bigger, smaller or different, moves a date or an amount, or asks for something the \
+brief rules out. "new" if no line covers it. When you are not sure, do not use "same"."""
+
+COVERED = f"""A client and a builder agreed on a project brief. For each item, "point" is something the client asks for \
+later, "sentence" is how the client wrote it, and "quote" is the line of the brief that may already include it.
+
+{_DATA}
+
+supported is true only if the brief line already includes the whole request, so that the builder has no extra work. It is \
+false if the request adds, enlarges or changes anything. Example: "Photo gallery" is included in "Gallery with photos of \
+our cakes", but "Gallery with videos" is not. client_text is the whole brief. Return one verdict for every id."""

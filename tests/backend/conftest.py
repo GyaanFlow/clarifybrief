@@ -27,7 +27,7 @@ class FakeAnthropic:
         self.sent.append(request)
         fields = request["output_config"]["format"]["schema"]["properties"]
         job = next(j for j, f in {"extract": "points", "supports": "verdicts", "plan": "decisions",
-                                  "reply": "updates"}.items() if f in fields)  # fmt: skip
+                                  "reply": "updates", "scope": "requests"}.items() if f in fields)  # fmt: skip
         answer = self.answers.get(job)
         if job == "supports" and answer is None:
             items = json.loads(request["messages"][0]["content"].split("<points>")[1].split("</points>")[0])

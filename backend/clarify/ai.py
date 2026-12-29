@@ -19,7 +19,7 @@ from pydantic import BaseModel, ValidationError
 
 from . import prompts
 from .builder import SIZES, AiPlan
-from .models import AiExtraction, AiUpdates, AiVerdicts, ModelUse, Point, Question
+from .models import AiExtraction, AiRequests, AiUpdates, AiVerdicts, ModelUse, Point, Question
 from .settings import Settings
 
 log = logging.getLogger("clarify")
@@ -190,7 +190,7 @@ class Claude:
             log.warning("ai call failed model=%s: %s", model, type(e).__name__)
             raise TryNext("ai_busy", BUSY) from None
 
-    # ---- The four jobs ----
+    # ---- The jobs ----
 
     async def extract(
         self, message: str, trace: list[ModelUse], problems: Callable[[AiExtraction], list[str]], people: str = ""
@@ -202,12 +202,12 @@ class Claude:
         return await self.climb("Find points", trace, system, content, AiExtraction, "medium", problems)
 
     async def supports(
-        self, pairs: list[dict], text: str, trace: list[ModelUse], start: int = 0
+        self, pairs: list[dict], text: str, trace: list[ModelUse], start: int = 0, system: str = prompts.SUPPORTS
     ) -> dict[str, bool]:
         content = prompts.wrap("client_text", text) + prompts.wrap("points", json.dumps(pairs, ensure_ascii=False, indent=1))
         ids = {p["id"] for p in pairs}
         answer = await self.climb(
-            "Check meaning", trace, prompts.SUPPORTS, content, AiVerdicts, "low",
+            "Check meaning", trace, system, content, AiVerdicts, "low",
             lambda a: [f"There is no verdict for {i}." for i in sorted(ids - {v.id for v in a.verdicts})], start,
         )  # fmt: skip
         return {v.id: v.supported for v in answer.verdicts if v.id in ids}
@@ -232,6 +232,16 @@ class Claude:
             + prompts.wrap("client_reply", reply)
         )
         return await self.climb("Read reply", trace, prompts.REPLY, content, AiUpdates, "medium", problems)
+
+
+    async def compare_with_brief(
+        self, points: list[Point], later: str, trace: list[ModelUse], problems: Callable[[AiRequests], list[str]]
+    ) -> AiRequests:
+        content = prompts.wrap("brief", _list_points(points, ids=True)) + prompts.wrap("later_message", later)
+        return await self.climb("Compare with the brief", trace, prompts.SCOPE, content, AiRequests, "medium", problems)
+
+    async def covered(self, pairs: list[dict], points: list[Point], trace: list[ModelUse]) -> dict[str, bool]:
+        return await self.supports(pairs, _list_points(points), trace, system=prompts.COVERED)
 
 
 def _list_points(points: list[Point], ids: bool = False) -> str:
