@@ -46,7 +46,7 @@ def _for_point(p: Point) -> Question | None:
     if p.label != Label.unclear:
         return None
 
-    quote = (p.quote or p.statement).strip()
+    quote = (p.quote or p.statement).strip().rstrip(".,;:")
     short = quote if len(quote) <= 80 else quote[:77].rstrip() + "..."
     if p.reason == CONFLICT_REASON:
         return Question(id=f"q-conflict-{p.category}", text="", why=p.reason, priority=96)

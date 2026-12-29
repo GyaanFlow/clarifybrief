@@ -360,7 +360,7 @@ def test_what_visitors_do_is_something_to_build(message, category):
 
 
 def test_a_maybe_gets_a_question_that_can_be_tapped():
-    point = label("People can maybe pay online", "features", "Online payment", "maybe pay online", "deliverable")
+    point = label("People can maybe pay online.", "features", "Online payment", "maybe pay online.", "deliverable")
     (question,) = merge([point], [])
     assert question.text == "You wrote “maybe pay online”. Do you want this in the first version?"
     assert question.options == ["Yes", "No", "Not decided yet"]

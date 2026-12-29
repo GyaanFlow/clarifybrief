@@ -86,6 +86,12 @@ function Ready({ points }: { points: Point[] }) {
   );
 }
 
+/** "Launch by 20 March" and "Deadline: Launch by 20 March" say the same. */
+const samePoint = (a: string, b: string) => {
+  const core = (s: string) => s.replace(/^[A-Z][\w ]*: /, "").toLowerCase();
+  return core(a) === core(b);
+};
+
 /** Kept even when a line is edited later, because it records what the client's replies changed. */
 function Changes({ list }: { list: Change[] }) {
   return (
@@ -95,7 +101,7 @@ function Changes({ list }: { list: Change[] }) {
         {list.map((c, i) => (
           <li key={i} className="py-3 break-words">
             <span className="block text-sm text-soft">{CATEGORY_NAME[c.category]}</span>
-            {c.before === c.after ? "Settled: " : c.before ? <><del>{c.before}</del><span className="sr-only"> changed to </span><span aria-hidden="true"> → </span></> : "New: "}
+            {c.before && samePoint(c.before, c.after) ? "Settled: " : c.before ? <><del>{c.before}</del><span className="sr-only"> changed to </span><span aria-hidden="true"> → </span></> : "New: "}
             <ins className="font-semibold no-underline">{c.after}</ins>
             {c.quote && <span className="mt-1 block text-sm"><Quote of={c} /></span>}
           </li>
