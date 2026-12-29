@@ -6,6 +6,7 @@
 | [API.md](API.md) | See the routes, limits and error codes |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Set up your computer, run the project and test it |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Put it online on Render or Railway, check it and roll it back |
+| [DEMO.md](DEMO.md) | Show the project to someone in five minutes |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Follow our branches, commits and pull requests |
 | [../CHANGELOG.md](../CHANGELOG.md) | See what changed |
 

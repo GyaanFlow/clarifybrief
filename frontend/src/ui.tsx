@@ -59,7 +59,7 @@ export function UndoBar({ what, undo, close }: { what: string; undo: () => void;
   );
 }
 
-export function ErrorBox({ error, retry }: { error: ApiError; retry: () => void }) {
+export function ErrorBox({ error, retry, openExample }: { error: ApiError; retry: () => void; openExample?: () => void }) {
   return (
     <div role="alert" className="card border-gap bg-gap-bg p-4">
       <p className="font-semibold text-gap">{error.message}</p>
@@ -70,7 +70,10 @@ export function ErrorBox({ error, retry }: { error: ApiError; retry: () => void 
           Everything else is still to be confirmed.
         </p>
       )}
-      {error.retryable && <button className="btn-plain mt-3" onClick={retry}>Try again</button>}
+      <div className="flex flex-wrap gap-3">
+        {error.retryable && <button className="btn-plain mt-3" onClick={retry}>Try again</button>}
+        {openExample && <button className="btn-plain mt-3" onClick={openExample}>See a finished example</button>}
+      </div>
       {error.requestId && <p className="mt-2 text-sm text-soft">Reference: {error.requestId}</p>}
     </div>
   );
