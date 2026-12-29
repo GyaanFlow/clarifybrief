@@ -1,0 +1,800 @@
+{
+ "recorded_on": "2026-12-29",
+ "commit": "bc9b8d4",
+ "message": "Hi! We are a small bakery in Pune and we need a modern website by 20 March. It should have a menu page, a photo gallery and a contact form. Maybe online orders later. No blog please. I'll send the photos. Can you start ASAP?",
+ "analysis": {
+  "points": [
+   {
+    "id": "p1",
+    "category": "goal",
+    "kind": "deliverable",
+    "statement": "Website for a small bakery in Pune",
+    "quote": "We are a small bakery in Pune",
+    "spans": [
+     {
+      "start": 4,
+      "end": 33
+     }
+    ],
+    "label": "confirmed",
+    "source": "request",
+    "reason": null
+   },
+   {
+    "id": "p2",
+    "category": "style",
+    "kind": "detail",
+    "statement": "Modern",
+    "quote": "modern website",
+    "spans": [
+     {
+      "start": 48,
+      "end": 62
+     }
+    ],
+    "label": "unclear",
+    "source": "request",
+    "reason": "“modern” can mean different things to different people."
+   },
+   {
+    "id": "p3",
+    "category": "deadline",
+    "kind": "detail",
+    "statement": "Deadline: by 20 March",
+    "quote": "by 20 March",
+    "spans": [
+     {
+      "start": 63,
+      "end": 74
+     }
+    ],
+    "label": "confirmed",
+    "source": "request",
+    "reason": null
+   },
+   {
+    "id": "p4",
+    "category": "pages",
+    "kind": "deliverable",
+    "statement": "Menu page",
+    "quote": "menu page",
+    "spans": [
+     {
+      "start": 93,
+      "end": 102
+     }
+    ],
+    "label": "confirmed",
+    "source": "request",
+    "reason": null
+   },
+   {
+    "id": "p5",
+    "category": "pages",
+    "kind": "deliverable",
+    "statement": "Photo gallery",
+    "quote": "photo gallery",
+    "spans": [
+     {
+      "start": 106,
+      "end": 119
+     }
+    ],
+    "label": "confirmed",
+    "source": "request",
+    "reason": null
+   },
+   {
+    "id": "p6",
+    "category": "pages",
+    "kind": "deliverable",
+    "statement": "Contact form",
+    "quote": "contact form",
+    "spans": [
+     {
+      "start": 126,
+      "end": 138
+     }
+    ],
+    "label": "confirmed",
+    "source": "request",
+    "reason": null
+   },
+   {
+    "id": "p7",
+    "category": "features",
+    "kind": "detail",
+    "statement": "Online orders later",
+    "quote": "Maybe online orders later",
+    "spans": [
+     {
+      "start": 140,
+      "end": 165
+     }
+    ],
+    "label": "unclear",
+    "source": "request",
+    "reason": "“Maybe” shows that the client has not decided."
+   },
+   {
+    "id": "p8",
+    "category": "features",
+    "kind": "exclusion",
+    "statement": "No blog",
+    "quote": "No blog please",
+    "spans": [
+     {
+      "start": 167,
+      "end": 181
+     }
+    ],
+    "label": "confirmed",
+    "source": "request",
+    "reason": null
+   },
+   {
+    "id": "p9",
+    "category": "content",
+    "kind": "client_task",
+    "statement": "Client will send the photos",
+    "quote": "I'll send the photos",
+    "spans": [
+     {
+      "start": 183,
+      "end": 203
+     }
+    ],
+    "label": "confirmed",
+    "source": "request",
+    "reason": null
+   },
+   {
+    "id": "p10",
+    "category": "start_date",
+    "kind": "detail",
+    "statement": "Start ASAP",
+    "quote": "Can you start ASAP?",
+    "spans": [
+     {
+      "start": 205,
+      "end": 224
+     }
+    ],
+    "label": "unclear",
+    "source": "request",
+    "reason": "“ASAP” can mean different things to different people."
+   },
+   {
+    "id": "missing-budget",
+    "category": "budget",
+    "kind": "detail",
+    "statement": "How much the client can spend",
+    "quote": null,
+    "spans": [],
+    "label": "missing",
+    "source": "request",
+    "reason": "The client did not mention this."
+   },
+   {
+    "id": "missing-hosting",
+    "category": "hosting",
+    "kind": "detail",
+    "statement": "Where it will be hosted, and who pays for it",
+    "quote": null,
+    "spans": [],
+    "label": "missing",
+    "source": "request",
+    "reason": "The client did not mention this."
+   },
+   {
+    "id": "missing-approval",
+    "category": "approval",
+    "kind": "detail",
+    "statement": "Who gives the final approval",
+    "quote": null,
+    "spans": [],
+    "label": "missing",
+    "source": "request",
+    "reason": "The client did not mention this."
+   },
+   {
+    "id": "missing-done",
+    "category": "done",
+    "kind": "detail",
+    "statement": "When the work counts as finished",
+    "quote": null,
+    "spans": [],
+    "label": "missing",
+    "source": "request",
+    "reason": "The client did not mention this."
+   }
+  ],
+  "vague_words": [
+   {
+    "word": "modern",
+    "start": 48,
+    "end": 54,
+    "category": "style"
+   },
+   {
+    "word": "ASAP",
+    "start": 219,
+    "end": 223,
+    "category": "deadline"
+   }
+  ],
+  "questions": [
+   {
+    "id": "q-missing-budget",
+    "text": "What budget range do you have in mind?",
+    "options": [],
+    "why": "The message does not mention this.",
+    "priority": 84,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-p7",
+    "text": "You wrote “Maybe online orders later”. Please tell us exactly what this should include.",
+    "options": [],
+    "why": "“Maybe” shows that the client has not decided.",
+    "priority": 83,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-p2",
+    "text": "You wrote “modern website”. Can you send links to two examples whose style you like?",
+    "options": [],
+    "why": "“modern” can mean different things to different people.",
+    "priority": 72,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-missing-done",
+    "text": "What must be ready for you to call this finished?",
+    "options": [],
+    "why": "The message does not mention this.",
+    "priority": 64,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-p10",
+    "text": "You wrote “Can you start ASAP?”. On which date should the work start?",
+    "options": [],
+    "why": "“ASAP” can mean different things to different people.",
+    "priority": 62,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-missing-approval",
+    "text": "Who gives the final approval?",
+    "options": [
+     "I do",
+     "Someone else",
+     "Several people",
+     "Not decided yet"
+    ],
+    "why": "The message does not mention this.",
+    "priority": 60,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-missing-hosting",
+    "text": "Do you already have a web address and hosting?",
+    "options": [
+     "Yes, both",
+     "Only the web address",
+     "No, please set them up",
+     "Not decided yet"
+    ],
+    "why": "The message does not mention this.",
+    "priority": 58,
+    "from_builder_test": false
+   }
+  ],
+  "unused": [],
+  "quotes_found": 10,
+  "rejected": 0,
+  "meaning_checked": true,
+  "notice": null,
+  "ai_calls": [
+   {
+    "job": "Find points",
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1262,
+    "output_tokens": 407,
+    "result": "used"
+   },
+   {
+    "job": "Check meaning",
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1099,
+    "output_tokens": 103,
+    "result": "used"
+   },
+   {
+    "job": "Check meaning",
+    "model": "claude-sonnet-5-6",
+    "input_tokens": 722,
+    "output_tokens": 89,
+    "result": "used"
+   }
+  ]
+ },
+ "builder": {
+  "plans": [
+   {
+    "size": "smallest",
+    "summary": "A modern three-page website for your bakery, with a menu page, a gallery using the photos you send and a contact form page, ready by 20 March. There is no blog, and online ordering is left for a possible later stage.",
+    "page_count": 3,
+    "decisions": [
+     "Contact form",
+     "Photo gallery"
+    ]
+   },
+   {
+    "size": "typical",
+    "summary": "We will build a modern four-page website for your Pune bakery: home, menu, photo gallery (using the photos you send), and a contact form, with no blog. Online ordering stays out of this first version and can be added later, and the site will be delivered by 20 March with basic search engine setup and domain and hosting included.",
+    "page_count": 4,
+    "decisions": [
+     "Client can edit the content",
+     "Contact form",
+     "Photo gallery",
+     "Search engine setup",
+     "Domain and hosting setup"
+    ]
+   },
+   {
+    "size": "fullest",
+    "summary": "We will build a modern, mobile-friendly four-page website for your Pune bakery (Home, Menu, Photo Gallery, Contact with a form) using the photos you send, with local search setup and domain and hosting handled. Online ordering is planned as a later add-on, and no blog will be included, with delivery targeted before 20 March.",
+    "page_count": 4,
+    "decisions": [
+     "Contact form",
+     "Online ordering",
+     "Photo gallery",
+     "Social media links or feeds",
+     "Search engine setup",
+     "Domain and hosting setup",
+     "Support after launch",
+     "Editable source files"
+    ]
+   }
+  ],
+  "differences": [
+   {
+    "key": "search_engine_setup",
+    "label": "Search engine setup",
+    "smallest": "No",
+    "typical": "Yes",
+    "fullest": "Yes",
+    "result": "Ask first"
+   },
+   {
+    "key": "domain_and_hosting",
+    "label": "Domain and hosting setup",
+    "smallest": "No",
+    "typical": "Yes",
+    "fullest": "Yes",
+    "result": "Ask first"
+   },
+   {
+    "key": "client_can_edit",
+    "label": "Client can edit the content",
+    "smallest": "No",
+    "typical": "Yes",
+    "fullest": "No",
+    "result": "Ask later"
+   },
+   {
+    "key": "online_ordering",
+    "label": "Online ordering",
+    "smallest": "No",
+    "typical": "No",
+    "fullest": "Yes",
+    "result": "Ask later"
+   },
+   {
+    "key": "social_media",
+    "label": "Social media links or feeds",
+    "smallest": "No",
+    "typical": "No",
+    "fullest": "Yes",
+    "result": "Ask later"
+   },
+   {
+    "key": "support_after_launch",
+    "label": "Support after launch",
+    "smallest": "No",
+    "typical": "No",
+    "fullest": "Yes",
+    "result": "Ask later"
+   },
+   {
+    "key": "source_files",
+    "label": "Editable source files",
+    "smallest": "No",
+    "typical": "No",
+    "fullest": "Yes",
+    "result": "Ask later"
+   },
+   {
+    "key": "page_count",
+    "label": "Number of pages",
+    "smallest": "3",
+    "typical": "4",
+    "fullest": "4",
+    "result": "Already answered"
+   },
+   {
+    "key": "contact_form",
+    "label": "Contact form",
+    "smallest": "Yes",
+    "typical": "Yes",
+    "fullest": "Yes",
+    "result": "Same in all three"
+   },
+   {
+    "key": "gallery",
+    "label": "Photo gallery",
+    "smallest": "Yes",
+    "typical": "Yes",
+    "fullest": "Yes",
+    "result": "Same in all three"
+   }
+  ],
+  "questions": [
+   {
+    "id": "q-missing-budget",
+    "text": "What budget range do you have in mind?",
+    "options": [],
+    "why": "The message does not mention this.",
+    "priority": 84,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-p7",
+    "text": "You wrote “Maybe online orders later”. Please tell us exactly what this should include.",
+    "options": [],
+    "why": "“Maybe” shows that the client has not decided.",
+    "priority": 83,
+    "from_builder_test": false
+   },
+   {
+    "id": "plan-search_engine_setup",
+    "text": "Do you want help to appear in Google search results?",
+    "options": [
+     "Only the basics",
+     "Yes, ongoing work",
+     "No",
+     "Not decided yet"
+    ],
+    "why": "Builders could plan this differently from the same message.",
+    "priority": 78,
+    "from_builder_test": true
+   },
+   {
+    "id": "q-p2",
+    "text": "You wrote “modern website”. Can you send links to two examples whose style you like?",
+    "options": [],
+    "why": "“modern” can mean different things to different people.",
+    "priority": 72,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-missing-done",
+    "text": "What must be ready for you to call this finished?",
+    "options": [],
+    "why": "The message does not mention this.",
+    "priority": 64,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-p10",
+    "text": "You wrote “Can you start ASAP?”. On which date should the work start?",
+    "options": [],
+    "why": "“ASAP” can mean different things to different people.",
+    "priority": 62,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-missing-approval",
+    "text": "Who gives the final approval?",
+    "options": [
+     "I do",
+     "Someone else",
+     "Several people",
+     "Not decided yet"
+    ],
+    "why": "The message does not mention this.",
+    "priority": 60,
+    "from_builder_test": false
+   },
+   {
+    "id": "q-missing-hosting",
+    "text": "Do you already have a web address and hosting?",
+    "options": [
+     "Yes, both",
+     "Only the web address",
+     "No, please set them up",
+     "Not decided yet"
+    ],
+    "why": "The message does not mention this.",
+    "priority": 58,
+    "from_builder_test": false
+   },
+   {
+    "id": "plan-client_can_edit",
+    "text": "After launch, do you want to change the text and pictures yourself?",
+    "options": [
+     "Yes",
+     "No, you update it",
+     "Not decided yet"
+    ],
+    "why": "Builders could plan this differently from the same message.",
+    "priority": 42,
+    "from_builder_test": true
+   },
+   {
+    "id": "plan-online_ordering",
+    "text": "Should customers be able to place orders online?",
+    "options": [
+     "Yes",
+     "No, only show what we offer",
+     "Not decided yet"
+    ],
+    "why": "Builders could plan this differently from the same message.",
+    "priority": 42,
+    "from_builder_test": true
+   },
+   {
+    "id": "plan-support_after_launch",
+    "text": "Do you want help after the work is finished?",
+    "options": [
+     "Yes, every month",
+     "Only fixes for a short time",
+     "No",
+     "Not decided yet"
+    ],
+    "why": "Builders could plan this differently from the same message.",
+    "priority": 38,
+    "from_builder_test": true
+   },
+   {
+    "id": "plan-social_media",
+    "text": "Do you want to connect your social media pages?",
+    "options": [
+     "Only links",
+     "Show my latest posts",
+     "No",
+     "Not decided yet"
+    ],
+    "why": "Builders could plan this differently from the same message.",
+    "priority": 34,
+    "from_builder_test": true
+   },
+   {
+    "id": "plan-source_files",
+    "text": "Do you need the original editable files?",
+    "options": [
+     "Yes",
+     "No, the finished files are enough",
+     "Not decided yet"
+    ],
+    "why": "Builders could plan this differently from the same message.",
+    "priority": 34,
+    "from_builder_test": true
+   }
+  ],
+  "ai_calls": [
+   {
+    "job": "Plan: smallest",
+    "model": "claude-haiku-5-5",
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "result": "ai_busy"
+   },
+   {
+    "job": "Plan: smallest",
+    "model": "claude-sonnet-5-6",
+    "input_tokens": 1354,
+    "output_tokens": 203,
+    "result": "used"
+   },
+   {
+    "job": "Plan: typical",
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1339,
+    "output_tokens": 516,
+    "result": "used"
+   },
+   {
+    "job": "Plan: fullest",
+    "model": "claude-haiku-5-5",
+    "input_tokens": 1339,
+    "output_tokens": 637,
+    "result": "used"
+   }
+  ]
+ },
+ "sent": [
+  {
+   "id": "q-missing-budget",
+   "text": "What budget range do you have in mind?",
+   "options": [],
+   "why": "The message does not mention this.",
+   "priority": 84,
+   "from_builder_test": false
+  },
+  {
+   "id": "q-p7",
+   "text": "You wrote “Maybe online orders later”. Please tell us exactly what this should include.",
+   "options": [],
+   "why": "“Maybe” shows that the client has not decided.",
+   "priority": 83,
+   "from_builder_test": false
+  },
+  {
+   "id": "plan-search_engine_setup",
+   "text": "Do you want help to appear in Google search results?",
+   "options": [
+    "Only the basics",
+    "Yes, ongoing work",
+    "No",
+    "Not decided yet"
+   ],
+   "why": "Builders could plan this differently from the same message.",
+   "priority": 78,
+   "from_builder_test": true
+  },
+  {
+   "id": "q-p2",
+   "text": "You wrote “modern website”. Can you send links to two examples whose style you like?",
+   "options": [],
+   "why": "“modern” can mean different things to different people.",
+   "priority": 72,
+   "from_builder_test": false
+  },
+  {
+   "id": "q-missing-done",
+   "text": "What must be ready for you to call this finished?",
+   "options": [],
+   "why": "The message does not mention this.",
+   "priority": 64,
+   "from_builder_test": false
+  }
+ ],
+ "reply_text": "1. Rs 60,000\n5. All pages working on my phone\nAlso, please finish by 5 April instead.",
+ "reply": {
+  "proposals": [
+   {
+    "id": "reply1-1",
+    "before": {
+     "id": "missing-budget",
+     "category": "budget",
+     "kind": "detail",
+     "statement": "How much the client can spend",
+     "quote": null,
+     "spans": [],
+     "label": "missing",
+     "source": "request",
+     "reason": "The client did not mention this."
+    },
+    "after": {
+     "id": "reply1-1",
+     "category": "budget",
+     "kind": "detail",
+     "statement": "Budget: Rs 60,000",
+     "quote": "Rs 60,000",
+     "spans": [
+      {
+       "start": 3,
+       "end": 12
+      }
+     ],
+     "label": "confirmed",
+     "source": "reply",
+     "reason": null
+    },
+    "conflict": false
+   },
+   {
+    "id": "reply2-1",
+    "before": {
+     "id": "missing-done",
+     "category": "done",
+     "kind": "detail",
+     "statement": "When the work counts as finished",
+     "quote": null,
+     "spans": [],
+     "label": "missing",
+     "source": "request",
+     "reason": "The client did not mention this."
+    },
+    "after": {
+     "id": "reply2-1",
+     "category": "done",
+     "kind": "detail",
+     "statement": "Finished when: all pages working on the client's phone",
+     "quote": "All pages working on my phone",
+     "spans": [
+      {
+       "start": 16,
+       "end": 45
+      }
+     ],
+     "label": "confirmed",
+     "source": "reply",
+     "reason": null
+    },
+    "conflict": false
+   },
+   {
+    "id": "reply3-1",
+    "before": {
+     "id": "p3",
+     "category": "deadline",
+     "kind": "detail",
+     "statement": "Deadline: by 20 March",
+     "quote": "by 20 March",
+     "spans": [
+      {
+       "start": 63,
+       "end": 74
+      }
+     ],
+     "label": "confirmed",
+     "source": "request",
+     "reason": null
+    },
+    "after": {
+     "id": "reply3-1",
+     "category": "deadline",
+     "kind": "detail",
+     "statement": "Deadline: by 5 April",
+     "quote": "finish by 5 April instead",
+     "spans": [
+      {
+       "start": 59,
+       "end": 84
+      }
+     ],
+     "label": "confirmed",
+     "source": "reply",
+     "reason": null
+    },
+    "conflict": true
+   }
+  ],
+  "rejected": 0,
+  "meaning_checked": true,
+  "ai_calls": [
+   {
+    "job": "Read reply",
+    "model": "claude-haiku-5-5",
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "result": "ai_busy"
+   },
+   {
+    "job": "Read reply",
+    "model": "claude-sonnet-5-6",
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "result": "ai_busy"
+   },
+   {
+    "job": "Read reply",
+    "model": "claude-opus-5-6",
+    "input_tokens": 2544,
+    "output_tokens": 192,
+    "result": "used"
+   },
+   {
+    "job": "Check meaning",
+    "model": "claude-haiku-5-5",
+    "input_tokens": 880,
+    "output_tokens": 60,
+    "result": "used"
+   }
+  ]
+ }
+}
