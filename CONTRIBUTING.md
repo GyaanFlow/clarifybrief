@@ -12,8 +12,8 @@ flowchart LR
     X["feature/..."] --> D
     D -->|release| M["main<br/>the live version"]
 
-    style D fill:#fff0d1,stroke:#8a4b00,stroke-width:2px,color:#1d1b16
-    style M fill:#e2f3e7,stroke:#1a6b3c,stroke-width:3px,color:#1a6b3c
+    style D fill:#ffeccb,stroke:#854600,stroke-width:2px,color:#141b34
+    style M fill:#dff4e6,stroke:#14663a,stroke-width:3px,color:#14663a
 ```
 
 | Branch | Use |

@@ -58,6 +58,15 @@ npm run test:e2e
 
 The browser tests use a stand-in for Claude, on computer and phone sizes. They test our code, not the quality of real AI answers. Set `PYTHON` to your Python 3.13 if the tests cannot find it, or `PW_CHANNEL=msedge` to use Edge.
 
+## 🔗 Keep these in step
+
+| When you change | Also change |
+| --- | --- |
+| A member in `frontend/src/team.ts` | The Team table in `README.md` |
+| The Privacy page in `frontend/src/Pages.tsx` | `PRIVACY.md` |
+| The results in `docs/AI_QUALITY.md` | `README.md`, and the How it works page in `Pages.tsx` |
+| How a screen looks | Its picture in `docs/assets` |
+
 ## 🩹 Common problems
 
 | Problem | Fix |

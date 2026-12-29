@@ -25,10 +25,11 @@ Changes that users or developers would notice, newest first. The layout follows 
 - Undo after removing a point or a question.
 - 30 invented test requests and a script that measures the real AI on them, with the results in `docs/AI_QUALITY.md`.
 - "Read as background": old values, news and orders to the AI no longer become points, but stay visible under "Not used yet".
-- New README with real screenshots, diagrams and results, and a privacy page.
+- New README with real screenshots for computers and phones, diagrams and results, and a privacy page.
 - Filter the points by Confirmed, Unclear or Missing, with a bar that shows how much is settled.
 - Loading screens that show the client's message being read and the shape of the coming answer, and small animations for new reviews, finished work and buttons. All of it is off for people who ask for less motion.
-- A menu with How it works, Team, Privacy, the source code and a way to report a problem. The draft stays as it is while you read.
+- A menu with How it works, Team, Privacy, the documentation, the source code and a way to report a problem. The draft stays as it is while you read.
+- The Team page shows what each member is responsible for, and How it works links to every guide.
 - Pages for wrong addresses, and a way out when something breaks or a saved draft is damaged.
 - A title for every page, text for link previews, and an icon for the home screen of a phone.
 

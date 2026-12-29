@@ -4,6 +4,7 @@ import { TEAM } from "./team";
 import { Badge } from "./ui";
 
 export const REPO = "https://github.com/GyaanFlow/clarifybrief";
+const doc = (file: string) => `${REPO}/blob/main/docs/${file}`;
 export const PAGES = {
   how: { title: "How it works", about: "The five steps, and how a label is decided" },
   team: { title: "Team", about: "The people behind ClarifyBrief" },
@@ -56,6 +57,7 @@ export function Menu() {
           ))}
         </ul>
         <ul className="mt-2 border-t border-line pt-2">
+          <li><Out to={`${REPO}/tree/main/docs`} className={`${row} font-semibold`}>Documentation</Out></li>
           <li><Out to={REPO} className={`${row} font-semibold`}>Source code on GitHub</Out></li>
           <li><Out to={`${REPO}/issues/new/choose`} className={`${row} font-semibold`}>Report a problem</Out></li>
         </ul>
@@ -70,6 +72,7 @@ export const Footer = () => (
     <nav aria-label="More about ClarifyBrief">
       <ul className="-mx-2 flex flex-wrap">
         {pageLinks.map(([name, { title }]) => <li key={name}><a href={`#/${name}`} className="btn-text">{title}</a></li>)}
+        <li><Out to={`${REPO}/tree/main/docs`} className="btn-text">Docs</Out></li>
         <li><Out to={REPO} className="btn-text">Source code</Out></li>
       </ul>
     </nav>
@@ -123,6 +126,15 @@ const FAQ = [
   ["Why was I asked to wait a few minutes?", "The number of requests is limited, so that the app stays available for everyone. Your text is kept while you wait."],
 ];
 
+const DOCS = [
+  ["Architecture", "The parts, how a request travels, and why we built it this way", "ARCHITECTURE.md"],
+  ["AI quality", "How the AI is checked and measured, and which mistakes remain", "AI_QUALITY.md"],
+  ["Design", "The look, the research behind it, and speed on a slow phone", "DESIGN.md"],
+  ["Demo script", "Show the project to someone in five minutes", "DEMO.md"],
+  ["API", "The routes, limits and error codes", "API.md"],
+  ["Development", "Set up your computer, run the project and test it", "DEVELOPMENT.md"],
+];
+
 const How = ({ actions }: { actions: ReactNode }) => (
   <section aria-labelledby="page-title">
     <h1 id="page-title" className="title">How ClarifyBrief works</h1>
@@ -145,6 +157,7 @@ const How = ({ actions }: { actions: ReactNode }) => (
         ))}
       </ol>
       <p className="mt-4 flex flex-wrap items-center gap-2"><Badge point={{ label: "missing", source: "request" }} /> comes from a fixed list of subjects that a brief needs, such as budget and deadline.</p>
+      <p className="mt-1"><Out className="link inline-block py-2" to={doc("AI_QUALITY.md#-how-an-answer-is-checked")}>Read every check in detail</Out></p>
     </Part>
     <Part title="Measured with the real AI">
       <dl className="mt-4 grid gap-4 sm:grid-cols-3">
@@ -154,7 +167,7 @@ const How = ({ actions }: { actions: ReactNode }) => (
       </dl>
       <p className="mt-3 text-sm text-soft">
         From 10 invented messages that we never tuned on, tested three times each on 29 December 2026. The set is small.{" "}
-        <Out className="link inline-block py-2" to={`${REPO}/blob/main/docs/AI_QUALITY.md`}>Read the method and all results</Out>
+        <Out className="link inline-block py-2" to={doc("AI_QUALITY.md")}>Read the method and all results</Out>
       </p>
     </Part>
     <Part title="Common questions">
@@ -170,6 +183,15 @@ const How = ({ actions }: { actions: ReactNode }) => (
         ))}
       </div>
     </Part>
+    <Part title="Documentation">
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {DOCS.map(([title, about, file]) => (
+          <li key={file}>
+            <Out to={doc(file)} className="card block h-full p-4 transition-shadow hover:ring-2 hover:ring-ink sm:p-5"><span className="block text-lg font-semibold underline decoration-edge underline-offset-4">{title}</span><span className="mt-1 block text-soft">{about}</span></Out>
+          </li>
+        ))}
+      </ul>
+    </Part>
   </section>
 );
 
@@ -179,13 +201,21 @@ const Team = () => (
     <p className="mt-3 max-w-2xl text-lg text-soft">Four people who made ClarifyBrief for the CodeOfDuty Hackathon.</p>
     <ul className="mt-6 grid gap-4 sm:grid-cols-2">
       {TEAM.map((m) => (
-        <li key={m.name} className="card flex items-center gap-4 p-4 sm:gap-5 sm:p-6">
-          <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-ink text-2xl font-bold text-white">{m.name.split(" ").map((x) => x[0]).join("")}</span>
-          <div className="min-w-0">
-            <h2 className="text-xl leading-tight font-bold">{m.name}</h2>
-            <p className="mt-1 text-soft">{[m.leader && "Team leader", m.role].filter(Boolean).join(", ") || "Team member"}</p>
-            {m.link && <p className="-ml-2"><Out to={m.link.url} className="btn-text">{m.link.label}</Out></p>}
+        <li key={m.name} className="card flex flex-col p-4 sm:p-6">
+          <div className="flex items-center gap-4">
+            <span aria-hidden="true" className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-ink text-xl font-bold text-white">{m.name.split(" ").map((x) => x[0]).join("")}</span>
+            <div className="min-w-0">
+              <h2 className="text-xl leading-tight font-bold">{m.name}</h2>
+              <p className="mt-0.5 font-semibold">{m.leader && "Team leader, "}{m.role}</p>
+              {m.about && <p className="text-sm text-soft">{m.about}</p>}
+            </div>
           </div>
+          <p className="mt-4"><span className="block text-sm text-soft">Responsible for</span>{m.area}</p>
+          {m.links && (
+            <ul className="mt-auto flex flex-wrap gap-2 pt-4">
+              {m.links.map((l) => <li key={l.label}><Out to={l.url} className="btn-plain">{l.label}<span className="sr-only"> profile of {m.name}</span></Out></li>)}
+            </ul>
+          )}
         </li>
       ))}
     </ul>
@@ -234,6 +264,7 @@ const Privacy = () => (
         <li>The saved example is an invented conversation. It makes no AI calls.</li>
       </ul>
     </Part>
-    <p className="mt-8"><Out className="link inline-block py-2" to={`${REPO}/blob/main/SECURITY.md`}>How to report a privacy or security problem</Out></p>
+    <p className="mt-8"><Out className="link inline-block py-2" to={`${REPO}/blob/main/PRIVACY.md`}>Read the full privacy document</Out></p>
+    <p><Out className="link inline-block py-2" to={`${REPO}/blob/main/SECURITY.md`}>How to report a privacy or security problem</Out></p>
   </section>
 );

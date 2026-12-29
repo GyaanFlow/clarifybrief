@@ -29,6 +29,8 @@ flowchart LR
 | --- | --- |
 | `frontend/src/App.tsx` | Holds the draft and moves between the five steps |
 | `frontend/src/Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
+| `frontend/src/Loading.tsx`, `Crash.tsx` | What shows while the AI works, and after an unexpected error |
+| `frontend/src/Pages.tsx`, `team.ts` | The menu, and the How it works, Team and Privacy pages at `#/how`, `#/team` and `#/privacy` |
 | `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
 | `frontend/src/download.tsx` | The printed brief and the Word file |
 | `frontend/src/example.ts`, `example.json` | The saved example, recorded by `scripts/record_example.py` |

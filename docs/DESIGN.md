@@ -24,6 +24,12 @@ The interface uses Bricolage Grotesque and the client's words use Newsreader. Bo
 | Computer | Two columns on every step. The message, the exports and the reply stay in view |
 | Phone on its side | The top bar scrolls away, to leave room for the content |
 
+![Four phone screens: the first screen, a review, the open menu and the client's page](assets/screen-phones.png)
+
+## 🧭 Menu and pages
+
+The five steps are the work, so they stay in the bar. Everything about the project is one level away, in **Menu**: How it works, Team, Privacy, the documentation, the source code and a way to report a problem. The footer repeats the main links. Each page has its own address, such as `#/how`, and opening one never changes the draft.
+
 ## 🔬 What research changed
 
 | Finding | What we did |
@@ -56,16 +62,16 @@ Middle result of five visits on a simulated slow phone (processor 4 times slower
 
 | | Before | After |
 | --- | ---: | ---: |
-| First content on the screen | 0.98 s | 0.47 s |
-| Largest content on the screen | 0.98 s | 1.07 s |
-| Layout movement (CLS) | 0.000 | 0.001 |
-| Download for the first visit | 89 KB | 161 KB |
+| First content on the screen | 0.98 s | 0.48 s |
+| Largest content on the screen | 0.98 s | 1.12 s |
+| Layout movement (CLS) | 0.000 | 0.002 |
+| Download for the first visit | 89 KB | 168 KB |
 
 The fonts are most of the extra download. The bar at the top is part of the first HTML, so it appears before the script. Fallback letters have the same height as the real font, so almost nothing moves.
 
 ## ♿ Accessibility
 
-- An automatic check (axe, WCAG 2.2 A and AA) found no problems on 9 screens at 9 sizes, from 320 to 1920 pixels wide. Automatic checks cannot find everything.
+- An automatic check (axe, WCAG 2.2 A and AA) found no problems on 14 screens and states at 9 sizes, from 320 to 1920 pixels wide. Automatic checks cannot find everything.
 - The main buttons and steps are at least 44 pixels high.
 - Everything works with a keyboard, and the bars do not hide the focused control.
 - Movement is switched off for people who ask their device for less motion.

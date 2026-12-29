@@ -24,7 +24,8 @@ No sign-in. Select **See a finished example** for a tour that needs no AI.
   <a href="#-how-a-label-is-decided">How it decides</a> ·
   <a href="#-measured-not-promised">Results</a> ·
   <a href="#-quickstart">Quickstart</a> ·
-  <a href="#-documentation">Documentation</a>
+  <a href="#-documentation">Documentation</a> ·
+  <a href="#-team">Team</a>
 </p>
 
 ---
@@ -65,6 +66,21 @@ Clients often send requests like this. The freelancer has to guess the rest, and
   </tr>
 </table>
 
+**On a phone,** the steps move to the bottom of the screen. The last picture is the page that the client opens from an answer link:
+
+<p align="center">
+  <img src="docs/assets/screen-phones.png" alt="Four phone screens: the first screen, a review with highlighted words, the open menu, and the client's page with questions to answer" width="100%">
+</p>
+
+**The menu** explains the project inside the app, and never touches the draft:
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screen-how.png" alt="The How it works page with the five steps"><br><strong>How it works:</strong> the steps, the checks, the results and common questions.</td>
+    <td width="50%" valign="top"><img src="docs/assets/screen-team.png" alt="The Team page with the role and area of each of the four members"><br><strong>Team:</strong> who is responsible for what.</td>
+  </tr>
+</table>
+
 These are real screens. The conversation is the app's saved example: an invented client, with answers recorded from the real AI. Select **See a finished example** on the first screen of [the live app][live] to open it yourself. [The demo script](docs/DEMO.md) is a five-minute tour.
 
 ---
@@ -87,6 +103,9 @@ These are real screens. The conversation is the app's saved example: an invented
 - 🚦 **Ready to start?** Shows which essentials are clear and which are still open.
 - 🤝 **Message to confirm.** Asks the client to agree to what you understood.
 - 📄 **Export.** Copy the brief, save it as a PDF or download a Word file.
+- 🗂️ **Filter by label.** The counts and the bar show how much is settled. Select one to see only those points.
+- 📼 **Saved example.** A finished review that opens even when the AI is not available.
+- 🖥️ **Made for every screen.** Tested from 320 to 1920 pixels wide, by keyboard, and with less motion for people who ask for it.
 - 📝 **Added by you.** Your own changes are marked, so they are never mistaken for the client's words.
 
 </details>
@@ -198,7 +217,7 @@ clarifybrief/
 │   ├── rules.py         Decides every label
 │   ├── ai.py            Makes every call to Claude
 │   └── main.py          Routes, limits and error messages
-├── frontend/src/        One file for each screen
+├── frontend/src/        One file for each screen, and Pages.tsx for the menu pages
 ├── tests/
 │   ├── backend/         Rules, API and model ladder
 │   ├── e2e/             The whole workflow in a browser
@@ -271,7 +290,7 @@ For live reload and common problems, see [Development](docs/DEVELOPMENT.md). To 
 | [Architecture](docs/ARCHITECTURE.md) | [Demo script](docs/DEMO.md) | [Development](docs/DEVELOPMENT.md) |
 | [AI quality](docs/AI_QUALITY.md) | [Deployment](docs/DEPLOYMENT.md) | [Contributing](CONTRIBUTING.md) |
 | [Privacy](PRIVACY.md) | [API](docs/API.md) | [Changelog](CHANGELOG.md) |
-| [Security](SECURITY.md) | | |
+| [Security](SECURITY.md) | [Design](docs/DESIGN.md) | |
 
 ---
 
@@ -282,6 +301,15 @@ For live reload and common problems, see [Development](docs/DEVELOPMENT.md). To 
 - The server limits message length, requests per visitor and AI calls per day.
 - A real quote can still be misread, so the quote always stays beside the point. **Check the draft before sending it.**
 - Only English is supported. Other languages show a warning.
+
+## 👥 Team
+
+| Member | Role | Responsible for |
+| --- | --- | --- |
+| **Akram Saifi** (team leader) | ML and research | The lists of vague words and missing subjects, the ranking of questions, the test requests and measuring the AI |
+| **Gaurav Tomar** · [GitHub](https://github.com/GyaanFlow) · [LinkedIn](https://www.linkedin.com/in/gaurav-tomar-630b2a316) | Backend and ML | The FastAPI service, the Claude prompts, the rules that check every quote, and the backend of the Builder Test and Reply Loop |
+| **Riyanshi Tomar** | Frontend and documentation | The Paste, Review and Brief screens, the checklist, the copy buttons, the README and the guides |
+| **Vineet Kamal** | Design and testing | The design of the screens, accessibility, browser tests and test sessions with users |
 
 ## 🤖 AI and third-party disclosure
 

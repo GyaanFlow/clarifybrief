@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Page, test } from "../../frontend/node_modules/@playwright/test/index.js";
 
 const menu = async (page: Page, name: RegExp) => {
@@ -25,11 +27,23 @@ test("the menu opens each page, and the draft is still there afterwards", async 
   expect(new URL(page.url()).hash).toBe("");
 });
 
-test("the team page names everyone and links only to GitHub", async ({ page }) => {
+test("the team page names everyone, and only links to known addresses", async ({ page }) => {
   await page.goto("/#/team");
   for (const name of ["Akram Saifi", "Gaurav Tomar", "Riyanshi Tomar", "Vineet Kamal"]) await expect(page.getByRole("heading", { name })).toBeVisible();
   const links = await page.locator("main a").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
-  for (const link of links) expect(link).toMatch(/^https:\/\/github\.com\/GyaanFlow/);
+  for (const link of links) expect(link).toMatch(/^https:\/\/(github\.com\/GyaanFlow|www\.linkedin\.com\/in\/gaurav-tomar-630b2a316$)/);
+  await expect(page.getByText("Responsible for")).toHaveCount(4);
+});
+
+test("every link to a document leads to a file that exists", async ({ page }) => {
+  const files: string[] = [];
+  for (const name of ["how", "team", "privacy"]) {
+    await page.goto(`/#/${name}`);
+    await expect(page.locator("#page-title")).toBeVisible();
+    files.push(...(await page.locator("a").evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))).flatMap((l) => /\/blob\/main\/([^#]+)/.exec(l)?.[1] ?? []));
+  }
+  expect(files.length).toBeGreaterThan(8);
+  for (const file of files) expect(existsSync(join(__dirname, "../..", file)), file).toBe(true);
 });
 
 test("a page can be read while the AI works, and the review waits", async ({ page }) => {
