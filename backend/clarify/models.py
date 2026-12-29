@@ -1,0 +1,193 @@
+"""Data shapes shared by the website, the rules and the AI calls."""
+
+from enum import StrEnum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+MAX_MESSAGE = 5000
+
+
+class Category(StrEnum):
+    goal = "goal"
+    audience = "audience"
+    pages = "pages"
+    features = "features"
+    content = "content"
+    style = "style"
+    start_date = "start_date"
+    deadline = "deadline"
+    budget = "budget"
+    hosting = "hosting"
+    approval = "approval"
+    done = "done"
+    other = "other"
+
+
+class Kind(StrEnum):
+    deliverable = "deliverable"
+    client_task = "client_task"
+    exclusion = "exclusion"
+    detail = "detail"
+
+
+class Label(StrEnum):
+    confirmed = "confirmed"
+    unclear = "unclear"
+    missing = "missing"
+
+
+class Source(StrEnum):
+    request = "request"
+    reply = "reply"
+    added_by_you = "added_by_you"
+
+
+# ---- What the AI may return. It has no label field on purpose. ----
+
+
+class AiModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class AiPoint(AiModel):
+    category: Category
+    statement: str
+    quote: str
+    kind: Kind
+
+
+class AiExtraction(AiModel):
+    in_english: bool
+    points: list[AiPoint]
+
+
+class AiVerdict(AiModel):
+    id: str
+    supported: bool
+
+
+class AiVerdicts(AiModel):
+    verdicts: list[AiVerdict]
+
+
+class AiUpdate(AiModel):
+    target_id: str | None
+    question_number: int | None
+    category: Category
+    statement: str
+    quote: str
+    kind: Kind
+
+
+class AiUpdates(AiModel):
+    updates: list[AiUpdate]
+
+
+# ---- What the website sends and receives. ----
+
+
+class Span(BaseModel):
+    start: int
+    end: int
+
+
+class Point(BaseModel):
+    id: str = Field(max_length=60)
+    category: Category
+    kind: Kind = Kind.detail
+    statement: str = Field(max_length=1000)
+    quote: str | None = Field(default=None, max_length=MAX_MESSAGE)
+    spans: list[Span] = Field(default_factory=list, max_length=50)
+    label: Label
+    source: Source = Source.request
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class VagueWord(BaseModel):
+    word: str
+    start: int
+    end: int
+    category: Category
+
+
+class Question(BaseModel):
+    id: str = Field(max_length=80)
+    text: str = Field(max_length=600)
+    options: list[str] = Field(default_factory=list, max_length=8)
+    why: str = Field(default="", max_length=400)
+    priority: int = 0
+    from_builder_test: bool = False
+
+
+class AnalyzeRequest(BaseModel):
+    # Length is checked in the route, so the visitor gets a friendly message.
+    message: str = Field(max_length=100_000)
+
+
+class AnalyzeResponse(BaseModel):
+    points: list[Point]
+    vague_words: list[VagueWord]
+    questions: list[Question]
+    quotes_found: int
+    rejected: int
+    meaning_checked: bool
+    notice: str | None = None
+
+
+class BuilderRequest(BaseModel):
+    message: str = Field(max_length=100_000)
+    points: list[Point] = Field(max_length=150)
+
+
+class Plan(BaseModel):
+    size: str
+    summary: str
+    page_count: int | None
+    decisions: list[str]
+
+
+class Difference(BaseModel):
+    key: str
+    label: str
+    smallest: str
+    typical: str
+    fullest: str
+    result: str
+
+
+class BuilderResponse(BaseModel):
+    plans: list[Plan]
+    differences: list[Difference]
+    questions: list[Question]
+
+
+class ReplyRequest(BaseModel):
+    message: str = Field(max_length=100_000)
+    reply: str = Field(max_length=100_000)
+    points: list[Point] = Field(max_length=150)
+    questions: list[Question] = Field(default_factory=list, max_length=60)
+
+
+class Proposal(BaseModel):
+    id: str
+    before: Point | None
+    after: Point
+    conflict: bool = False
+
+
+class ReplyResponse(BaseModel):
+    proposals: list[Proposal]
+    rejected: int
+    meaning_checked: bool
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    request_id: str
+    retryable: bool
+    vague_words: list[VagueWord] = Field(default_factory=list)
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody

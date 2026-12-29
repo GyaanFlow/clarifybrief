@@ -1,0 +1,62 @@
+"""Word lists. Words that caused many false alarms in testing or research are left out on purpose."""
+
+import re
+
+from .models import Category, VagueWord
+
+_STYLE = """modern|simple|clean|professional|nice|beautiful|attractive|elegant|sleek|stylish|trendy|fancy
+eye[- ]catching|user[- ]friendly|easy to use|intuitive|high[- ]quality|premium|world[- ]class|minimal|minimalist|cool
+unique|classy|aesthetic|good[- ]looking|great[- ]looking|basic|standard|normal"""
+_TIME = "asap|a\\.s\\.a\\.p\\.?|as soon as possible|quickly|soon|urgent|urgently|quick|early"
+_COST = "cheap|affordable|reasonable|low[- ]cost|budget[- ]friendly|not too expensive"
+_SCOPE = "etc|and so on|and more|the usual|usual stuff|a few|a couple of|several|some pages|various"
+_LIKE = "something like|similar to|same as|just like"
+_MEASURE = "fast|scalable|robust|seamless|smooth|lightweight"
+
+_GROUPS = [
+    (_STYLE, Category.style),
+    (_TIME, Category.deadline),
+    (_COST, Category.budget),
+    (_SCOPE, Category.features),
+    (_LIKE, Category.style),
+    (_MEASURE, Category.other),
+]
+
+
+def _compile(words: str) -> re.Pattern[str]:
+    options = sorted(words.replace("\n", "|").split("|"), key=len, reverse=True)
+    return re.compile(r"(?<![\w-])(?:" + "|".join(options) + r")(?![\w-])", re.I)
+
+
+_VAGUE = [(_compile(words), category) for words, category in _GROUPS]
+_NOT_VAGUE_HERE = re.compile(
+    r"(?:nice to (?:meet|e-?meet|hear)|quick (?:question|note|call|chat)|clean (?:up|the)|soon after"
+    r"|(?:hear|talk|speak)[^.!?\n]{0,20}soon|as early as|early (?:morning|years))",
+    re.I,
+)
+_MEASURED = re.compile(r"\d")
+
+HEDGES = re.compile(
+    r"\b(?:maybe|perhaps|possibly|probably|might|around|about(?=\s+\W?\d)|approximately|approx|roughly|or so"
+    r"|if (?:possible|budget allows|there is time|time allows|we can|needed|you can)|not (?:sure|decided|certain)"
+    r"|haven'?t decided|i think|i guess|we think|thinking (?:of|about)|could be|would be (?:nice|good|great)"
+    r"|ideally|hopefully|tbd|to be (?:decided|confirmed))\b",
+    re.I,
+)
+NEGATION = re.compile(r"\b(?:no|not|without|never|nor|neither|cannot|except|avoid|skip|\w+n['\u2019]t|dont|wont)\b", re.I)
+
+
+def find_vague(text: str) -> list[VagueWord]:
+    skip = [m.span() for m in _NOT_VAGUE_HERE.finditer(text)]
+    found: list[VagueWord] = []
+    for pattern, category in _VAGUE:
+        for m in pattern.finditer(text):
+            if any(a <= m.start() < b for a, b in skip):
+                continue
+            if any(v.start < m.end() and m.start() < v.end for v in found):
+                continue
+            # "fast, under 2 seconds" is measurable, so it is not vague.
+            if pattern is _VAGUE[-1][0] and _MEASURED.search(re.split(r"[.!?\n]", text[m.end() :])[0]):
+                continue
+            found.append(VagueWord(word=m.group(), start=m.start(), end=m.end(), category=category))
+    return sorted(found, key=lambda v: v.start)

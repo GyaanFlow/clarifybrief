@@ -1,0 +1,87 @@
+"""Turns unclear and missing points into short questions that a non-technical client can answer."""
+
+from .builder import NOT_DECIDED
+from .models import Category, Label, Point, Question
+from .rules import CONFLICT_REASON
+
+# Priority, question, options.
+_MISSING: dict[Category, tuple[int, str, tuple[str, ...]]] = {
+    Category.pages: (88, "Which pages do you need?", ("One single page", "2 to 5 pages", "More than 5 pages")),
+    Category.features: (90, "What must visitors or users be able to do?", ()),
+    Category.deadline: (86, "What is the latest date that works for you?", ()),
+    Category.budget: (84, "What budget range do you have in mind?", ()),
+    Category.content: (80, "Who will provide the text and pictures?", ("I will", "You will", "We share the work")),
+    Category.done: (64, "What must be ready for you to call this finished?", ()),
+    Category.approval: (60, "Who gives the final approval?", ("I do", "Someone else", "Several people")),
+    Category.hosting: (58, "Do you already have a web address and hosting?",
+                       ("Yes, both", "Only the web address", "No, please set them up")),
+}  # fmt: skip
+
+_UNCLEAR: dict[Category, tuple[int, str]] = {
+    Category.style: (72, "Can you send links to two examples whose style you like?"),
+    Category.deadline: (92, "What is the latest date that works for you?"),
+    Category.start_date: (62, "On which date should the work start?"),
+    Category.budget: (89, "What is the most you want to spend, and in which currency?"),
+    Category.pages: (85, "Please list the exact pages you need."),
+    Category.features: (83, "Please tell us exactly what this should include."),
+}
+
+
+def _for_point(p: Point) -> Question | None:
+    if p.label == Label.missing:
+        if p.category not in _MISSING:
+            return None
+        priority, text, options = _MISSING[p.category]
+        return Question(
+            id=f"q-{p.id}", text=text, options=[*options, NOT_DECIDED] if options else [],
+            why="The message does not mention this.", priority=priority,
+        )  # fmt: skip
+    if p.label != Label.unclear:
+        return None
+
+    quote = (p.quote or p.statement).strip()
+    short = quote if len(quote) <= 80 else quote[:77].rstrip() + "..."
+    if p.reason == CONFLICT_REASON:
+        return Question(id=f"q-conflict-{p.category}", text="", why=p.reason, priority=96)
+    if p.reason and p.reason.startswith("The client asked this as a question"):
+        return Question(
+            id=f"q-{p.id}", text=f"You asked: “{short}” Should this be part of the project?",
+            options=["Yes", "No", NOT_DECIDED], why=p.reason, priority=78,
+        )  # fmt: skip
+    priority, ask = _UNCLEAR.get(p.category, (55, "Can you tell us exactly what you want here?"))
+    return Question(id=f"q-{p.id}", text=f"You wrote “{short}”. {ask}", why=p.reason or "", priority=priority)
+
+
+def questions_for(points: list[Point]) -> list[Question]:
+    questions: dict[str, Question] = {}
+    asked: set[str] = set()
+    for p in points:
+        q = _for_point(p)
+        if q is None or q.id in questions:
+            continue
+        if q.id.startswith("q-conflict-"):
+            both = [x.quote or x.statement for x in points if x.category == p.category and x.reason == CONFLICT_REASON]
+            q.text = "You wrote " + " and ".join(f"“{b}”" for b in dict.fromkeys(both)) + ". Which one is right?"
+            q.options = [*dict.fromkeys(both), NOT_DECIDED][:8]
+        elif p.label == Label.unclear and p.category in _UNCLEAR:
+            # Several vague words about one subject need one question, not several.
+            ask = _UNCLEAR[p.category][1]
+            if ask in asked and p.category in (Category.style, Category.deadline, Category.start_date, Category.budget):
+                continue
+            asked.add(ask)
+        questions[q.id] = q
+    return sorted(questions.values(), key=lambda q: -q.priority)
+
+
+def merge(points: list[Point], from_plans: list[Question]) -> list[Question]:
+    """One ranked list. A plan question is dropped when a point question already asks the same thing."""
+    base = questions_for(points)
+    texts = {q.text for q in base}
+    ids = {q.id for q in base}
+    same_subject = {
+        "plan-writing_text": "q-missing-content",
+        "plan-photography": "q-missing-content",
+        "plan-domain_and_hosting": "q-missing-hosting",
+    }
+    extra = [q for q in from_plans if q.text not in texts and same_subject.get(q.id) not in ids]
+    return sorted([*base, *extra], key=lambda q: -q.priority)

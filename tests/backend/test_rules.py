@@ -1,0 +1,145 @@
+import pytest
+from clarify.models import AiPoint, Category, Label
+from clarify.rules import (
+    CONFLICT_REASON, add_uncovered_vague_words, check_points, mark_conflicts, missing_points, numbers_in,
+)  # fmt: skip
+from clarify.text import find_quote, mask_contacts
+from clarify.words import find_vague
+
+BAKERY = (
+    "Hi, we need a modern website for our bakery by 20 March. It should have a menu page, a gallery and a contact "
+    "form. No blog. I'll send the photos. Can you start ASAP?"
+)
+
+
+def label(text, category, statement, quote, kind="detail"):
+    checked = check_points(text, [AiPoint(category=category, statement=statement, quote=quote, kind=kind)])
+    return checked.points[0] if checked.points else None
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("goal", "A website for a bakery", "website for our bakery", "deliverable"),
+        ("deadline", "The deadline is 20 March", "by 20 March", "detail"),
+        ("pages", "Menu page", "a menu page", "deliverable"),
+        ("features", "Contact form", "a contact form", "deliverable"),
+        ("content", "The client sends the photos", "I'll send the photos", "client_task"),
+    ],
+)
+def test_clear_points_are_confirmed(case):
+    point = label(BAKERY, *case)
+    assert point.label == Label.confirmed, point.reason
+
+
+def test_quote_ignores_only_harmless_differences():
+    text = "I\u2019ll  send\nthe \u201cphotos\u201d \u2013 soon"
+    (span,) = find_quote(text, "i'll send the \"photos\" -")
+    assert text[span.start : span.end].startswith("I\u2019ll") and text[span.end - 1] == "\u2013"
+    assert not find_quote("a cart page", "art")
+    assert not find_quote("a menu page", "a menus page")
+    assert not find_quote("abc", " ... ")
+    assert len(find_quote("a logo and a logo", "a logo")) == 2
+
+
+def test_invented_quote_is_rejected():
+    checked = check_points(BAKERY, [AiPoint(category="hosting", statement="Uses AWS", quote="host on AWS", kind="detail")])
+    assert checked.points == [] and checked.rejected == 1
+
+
+@pytest.mark.parametrize(
+    ("text", "case"),
+    [
+        (BAKERY, ("style", "Modern look", "modern")),
+        (BAKERY, ("start_date", "Start ASAP", "start ASAP")),
+        (BAKERY, ("deadline", "The deadline is 20 March 2027", "by 20 March")),
+        (BAKERY, ("deadline", "The deadline is 25 March", "by 20 March")),
+        ("A site with five pages", ("pages", "There are six pages", "five pages")),
+        ("Finish by next Friday", ("deadline", "Finish by next Friday", "by next Friday")),
+        ("Finish in two weeks", ("deadline", "Finish in two weeks", "in two weeks")),
+        ("Launch on 03/04", ("deadline", "Launch on 03/04", "on 03/04")),
+        ("Budget is 50k", ("budget", "The budget is 50k", "Budget is 50k")),
+        ("Budget is 50k", ("budget", "The budget is ₹50,000", "Budget is 50k")),
+        ("Budget is around $500", ("budget", "The budget is $500", "$500")),
+        ("No blog, but maybe a news page", ("pages", "News page", "a news page", "deliverable")),
+        ("We don't want a blog", ("pages", "Blog", "a blog", "deliverable")),
+        ("Can you also do SEO?", ("features", "SEO", "SEO", "deliverable")),
+        ("Make it the same as my friend's site", ("style", "Like the friend's site", "same as my friend's site")),
+        ("An admin page if possible", ("features", "Admin page", "admin page if possible", "deliverable")),
+        ("A menu page", ("pages", "No blog", "A menu page", "exclusion")),
+        ("Pages: home, about etc", ("pages", "Home, about and others", "home, about etc", "deliverable")),
+    ],
+)
+def test_doubtful_points_are_never_confirmed(text, case):
+    point = label(text, *case)
+    assert point.label == Label.unclear and point.reason
+
+
+@pytest.mark.parametrize(
+    ("text", "case"),
+    [
+        ("A site with five pages", ("pages", "There are 5 pages", "five pages")),
+        ("Budget is 50k INR", ("budget", "The budget is INR 50,000", "Budget is 50k INR")),
+        ("Budget: Rs. 50,000", ("budget", "The budget is Rs. 50,000", "Rs. 50,000")),
+        ("My budget is $1,500.", ("budget", "The budget is $1500", "$1,500")),
+        ("Ready by March 5th", ("deadline", "Ready by 5 March", "by March 5th")),
+        ("Can you build a menu page?", ("pages", "Menu page", "a menu page", "deliverable")),
+        ("It may need a gallery on 5 May", ("deadline", "Due 5 May", "on 5 May")),
+        ("A modern site with a contact form", ("features", "Contact form", "a contact form", "deliverable")),
+        ("Finish no later than 20 March", ("deadline", "Finish by 20 March", "no later than 20 March")),
+    ],
+)
+def test_clear_wording_is_not_punished(text, case):
+    point = label(text, *case)
+    assert point.label == Label.confirmed, point.reason
+
+
+def test_no_becomes_not_included():
+    point = label(BAKERY, "pages", "No blog", "No blog", "deliverable")
+    assert point.kind == "exclusion" and point.label == Label.confirmed
+
+
+def test_two_deadlines_are_both_unclear():
+    text = "Launch by 20 March. We go live on 5 April."
+    points = check_points(
+        text,
+        [
+            AiPoint(category="deadline", statement="Launch by 20 March", quote="by 20 March", kind="detail"),
+            AiPoint(category="deadline", statement="Go live on 5 April", quote="on 5 April", kind="detail"),
+        ],
+    ).points
+    mark_conflicts(points)
+    assert [p.reason for p in points] == [CONFLICT_REASON] * 2
+
+
+def test_vague_words_the_ai_skipped_are_added():
+    points = []
+    add_uncovered_vague_words(points, find_vague(BAKERY))
+    assert [p.quote for p in points] == ["modern", "ASAP"]
+    assert all(p.label == Label.unclear for p in points)
+
+
+@pytest.mark.parametrize(
+    "text", ["Nice to meet you", "Quick question for you", "A page for our cleaning business", "Fast: loads in 2 seconds"]
+)
+def test_false_alarms(text):
+    assert find_vague(text) == []
+
+
+def test_missing_list_always_runs_and_exclusions_do_not_cover_it():
+    assert len(missing_points([])) == 8
+    blog = label(BAKERY, "pages", "No blog", "No blog", "exclusion")
+    assert Category.pages in {p.category for p in missing_points([blog])}
+
+
+def test_contacts_are_hidden_without_moving_text():
+    text = "Mail me at a.b@shop.co.in or call +91 98765 43210 by 20 March 2027, budget 50,000"
+    masked = mask_contacts(text)
+    assert len(masked) == len(text)
+    assert "shop" not in masked and "98765" not in masked and "43210" not in masked
+    assert "20 March 2027, budget 50,000" in masked
+
+
+def test_numbers():
+    assert numbers_in("50k") == numbers_in("50,000") == {50000.0}
+    assert numbers_in("two pages by the 20th") == {2.0, 20.0}

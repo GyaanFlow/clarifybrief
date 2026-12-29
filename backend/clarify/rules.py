@@ -1,0 +1,237 @@
+"""Evidence Lock: ordinary code that decides every label. The AI has no say in this file."""
+
+import re
+from dataclasses import dataclass, field
+
+from .models import AiPoint, Category, Kind, Label, Point, Source, Span, VagueWord
+from .text import find_quote, sentence_around, words_before
+from .words import HEDGES, NEGATION, find_vague
+
+# ---- Numbers and dates ----
+
+_NUMBER_WORDS = {
+    w: i
+    for i, w in enumerate(
+        "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+        "sixteen seventeen eighteen nineteen twenty".split()
+    )
+} | {"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "ninety": 90, "hundred": 100, "dozen": 12}
+_SCALE = {"k": 1_000, "thousand": 1_000, "lakh": 100_000, "lakhs": 100_000, "lac": 100_000, "m": 1_000_000,
+          "million": 1_000_000, "crore": 10_000_000}  # fmt: skip
+_DIGITS = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakhs?|lac|m|million|crore)?(?![a-z])", re.I)
+_ORDINAL = re.compile(r"(\d+)(?:st|nd|rd|th)\b", re.I)
+_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+_MONTH = re.compile(
+    r"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?"
+    r"|nov(?:ember)?|dec(?:ember)?)\b",
+    re.I,
+)
+_MONTH_WITH_DAY = re.compile(rf"\d\s*(?:st|nd|rd|th)?\s*(?:of\s+)?{_MONTH.pattern}|{_MONTH.pattern}\s*\d", re.I)
+_WEEKDAY = re.compile(r"\b(mon|tues|wednes|thurs|fri|satur|sun)day\b", re.I)
+_ISO_DATE = re.compile(r"\b\d{4}-\d{1,2}-\d{1,2}\b")
+_SLASH_DATE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})(?:[/.-]\d{2,4})?\b")
+_CURRENCY = re.compile(
+    r"[$€£₹]|\b(?:rs|inr|usd|eur|gbp|aud|cad|aed|rupees?|dollars?|euros?|pounds?|lakhs?|crores?)\b|\brs\.?\s*\d", re.I
+)
+
+
+def numbers_in(text: str) -> set[float]:
+    text = _ORDINAL.sub(r"\1 ", text)
+    found = {
+        float(n.replace(",", "").rstrip(".")) * _SCALE.get(scale.lower(), 1) for n, scale in _DIGITS.findall(text)
+    }
+    found |= {float(_NUMBER_WORDS[w]) for w in re.findall(r"[a-z]+", text.lower()) if w in _NUMBER_WORDS}
+    return found
+
+
+def _dates_in(text: str) -> set[str]:
+    months = set()
+    for m in _MONTH.finditer(text):
+        # "may" is usually a verb, so it counts as a month only when capitalised or next to a day.
+        if m.group().lower() == "may" and m.group() != "May" and not _MONTH_WITH_DAY.search(text):
+            continue
+        months.add(_MONTHS[[m.group().lower().startswith(x) for x in _MONTHS].index(True)])
+    return months | {m.group(1).lower() for m in _WEEKDAY.finditer(text)}
+
+
+def _currencies_in(text: str) -> set[str]:
+    kinds = {"$": "usd", "dollar": "usd", "€": "eur", "euro": "eur", "£": "gbp", "pound": "gbp", "₹": "inr",
+             "rs": "inr", "rupee": "inr", "lakh": "inr", "crore": "inr"}  # fmt: skip
+    found = set()
+    for m in _CURRENCY.finditer(text):
+        word = m.group().lower().strip(" .0123456789").rstrip("s") or "rs"
+        found.add(kinds.get(word, "inr" if word == "r" else word))
+    return found
+
+
+def _numbers_match(statement: str, quote: str) -> bool:
+    # "one" is often not a number ("one website"), so it never fails a point.
+    return (
+        numbers_in(statement) - {1.0} <= numbers_in(quote)
+        and _dates_in(statement) <= _dates_in(quote)
+        and _currencies_in(statement) <= _currencies_in(quote)
+    )
+
+
+def _date_problem(quote: str) -> str | None:
+    if _MONTH_WITH_DAY.search(quote) or _ISO_DATE.search(quote):
+        return None
+    slash = _SLASH_DATE.search(quote)
+    if slash:
+        first, second = int(slash.group(1)), int(slash.group(2))
+        if first <= 12 and second <= 12 and first != second:
+            return "This date can be read as day/month or month/day."
+        return None
+    if _dates_in(quote) - {m.group(1).lower() for m in _WEEKDAY.finditer(quote)}:
+        return None  # A named month, such as "by March".
+    return "This does not give a calendar date, so different people could count it differently."
+
+
+# ---- One point ----
+
+_INFO_QUESTION = re.compile(
+    r"^(?:(?:hi|hello|also|and|so|btw)\b[\s,]*)*(?:do|does|is|are|should|what|which|how|when|where|who|why"
+    r"|(?:can|could|would|will) you also|can we also|is it possible)\b",
+    re.I,
+)
+_LOOSE_COMPARISON = re.compile(r"\b(?:same as|similar to|something like|just like)\b", re.I)
+
+
+def _why_unclear(text: str, point: AiPoint, spans: list[Span], kind: Kind) -> str | None:
+    quote = text[spans[0].start : spans[0].end]
+    before = [words_before(text, s) for s in spans]
+
+    if not _numbers_match(point.statement, quote):
+        return "A number, date or currency in this point is not in the client's words."
+
+    hedge = HEDGES.search(quote) or next((m for b in before if (m := HEDGES.search(b))), None)
+    if hedge:
+        return f"“{hedge.group()}” shows that the client has not decided."
+
+    # A vague word matters when the point repeats it, or when the point is about that very subject.
+    for vague in find_vague(quote):
+        subject = {vague.category} | ({Category.start_date} if vague.category == Category.deadline else set())
+        repeated = vague.word.lower() in point.statement.lower()
+        if repeated or point.category in subject & {Category.style, Category.deadline, Category.start_date,
+                                                    Category.budget} or _LOOSE_COMPARISON.search(vague.word):  # fmt: skip
+            return f"“{vague.word}” can mean different things to different people."
+        if vague.category == Category.features and point.category in (Category.pages, Category.features):
+            return f"“{vague.word}” does not say exactly what is included."
+
+    if kind == Kind.exclusion:
+        if not (NEGATION.search(quote) or any(NEGATION.search(b) for b in before)):
+            return "The client's words do not clearly say that this is not included."
+    elif any(NEGATION.search(b) for b in before) and not NEGATION.search(quote):
+        return "The words just before this quote say “no” or “not”."
+
+    if any(
+        (sentence := sentence_around(text, s)).endswith("?") and _INFO_QUESTION.search(sentence) for s in spans
+    ):
+        return "The client asked this as a question. It is not a decision yet."
+
+    if point.category in (Category.deadline, Category.start_date) and (problem := _date_problem(quote)):
+        return problem
+    if point.category == Category.budget and numbers_in(quote) and not _currencies_in(quote):
+        return "The client gave an amount but no currency."
+    return None
+
+
+@dataclass
+class Checked:
+    points: list[Point] = field(default_factory=list)
+    rejected: int = 0
+
+
+def check_points(
+    text: str, ai_points: list[AiPoint], *, original: str | None = None, source: Source = Source.request, prefix: str = "p"
+) -> Checked:
+    """Label each suggestion. `text` is what the AI saw; `original` has contact details still visible."""
+    result = Checked()
+    for n, ai_point in enumerate(ai_points, 1):
+        spans = find_quote(text, ai_point.quote)
+        if not spans or not ai_point.statement.strip():
+            result.rejected += 1
+            continue
+        quote = text[spans[0].start : spans[0].end]
+        kind = ai_point.kind
+        if kind == Kind.deliverable and NEGATION.search(quote) and not HEDGES.search(quote):
+            kind = Kind.exclusion
+        reason = _why_unclear(text, ai_point, spans, kind)
+        result.points.append(
+            Point(
+                id=f"{prefix}{n}",
+                category=ai_point.category,
+                kind=kind,
+                statement=ai_point.statement.strip()[:1000],
+                quote=(original or text)[spans[0].start : spans[0].end],
+                spans=spans,
+                label=Label.unclear if reason else Label.confirmed,
+                source=source,
+                reason=reason,
+            )
+        )
+    return result
+
+
+# ---- All points together ----
+
+ONE_VALUE = (Category.deadline, Category.start_date, Category.budget)
+CONFLICT_REASON = "The client gave two different answers for this."
+
+
+def value_of(point: Point) -> tuple:
+    text = point.quote or point.statement
+    return (frozenset(numbers_in(text)), frozenset(_dates_in(text)))
+
+
+def mark_conflicts(points: list[Point]) -> None:
+    for category in ONE_VALUE:
+        same = [p for p in points if p.category == category and any(value_of(p))]
+        if len({value_of(p) for p in same}) > 1:
+            for p in same:
+                p.label, p.reason = Label.unclear, CONFLICT_REASON
+
+
+def add_uncovered_vague_words(points: list[Point], vague: list[VagueWord]) -> None:
+    """The AI may skip a vague word. Our list never does."""
+    seen: set[str] = set()
+    for v in vague:
+        covered = any(
+            p.label == Label.unclear and any(s.start <= v.start and v.end <= s.end for s in p.spans) for p in points
+        )
+        if covered or v.word.lower() in seen:
+            continue
+        seen.add(v.word.lower())
+        points.append(
+            Point(
+                id=f"vague-{v.start}",
+                category=v.category,
+                statement=f"What “{v.word}” means",
+                quote=v.word,
+                spans=[Span(start=v.start, end=v.end)],
+                label=Label.unclear,
+                reason=f"“{v.word}” can mean different things to different people.",
+            )
+        )
+
+
+REQUIRED = {
+    Category.pages: "Which pages are needed",
+    Category.features: "What people must be able to do",
+    Category.content: "Who provides the text and pictures",
+    Category.deadline: "When it must be finished",
+    Category.budget: "How much the client can spend",
+    Category.hosting: "Where it will be hosted, and who pays for it",
+    Category.approval: "Who gives the final approval",
+    Category.done: "When the work counts as finished",
+}
+
+
+def missing_points(points: list[Point]) -> list[Point]:
+    covered = {p.category for p in points if p.kind != Kind.exclusion}
+    return [
+        Point(id=f"missing-{c.value}", category=c, statement=text, label=Label.missing,
+              reason="The client did not mention this.")  # fmt: skip
+        for c, text in REQUIRED.items()
+        if c not in covered
+    ]
