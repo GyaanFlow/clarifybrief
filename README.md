@@ -107,6 +107,8 @@ These are real screens with answers from the real AI. The clients are invented. 
 <summary><strong>More features</strong></summary>
 <br>
 
+- 🧰 **Fits the work.** An app is asked for its screens. A poster or a video is not asked which pages it needs.
+- ↩️ **Undo, Back and Cancel.** Change your mind about an accepted change, or stop a check that takes too long.
 - 🗃️ **Your drafts.** One saved draft for each client, so that work on another can go on while you wait for a reply.
 - 📱 **Answer link.** The client taps the answers on a phone, without signing in.
 - 🔍 **Why it is Confirmed.** Select a point to see which checks it passed.
@@ -174,15 +176,16 @@ The smallest Claude model answers first, to save tokens. Our code looks for prob
 
 ## 📊 Measured, not promised
 
-We tested the real AI on 60 invented client messages, at least three times each, on 29 December 2026. These results are only for messages that we kept aside and had not tuned on:
+We tested the real AI on 83 invented client messages, at least three times each, on 29 December 2026. These results are only for messages that we kept aside and had not tuned on:
 
 | Kept aside | Clear facts Confirmed | Never wrongly Confirmed | Doubts shown as Unclear | Missing subjects right |
 | --- | :---: | :---: | :---: | :---: |
-| English, 10 messages | **98.3%** | **92.9%** | **100%** | **100%** |
-| Hindi and Hinglish, 4 messages | **97.6%** | **92.6%** | **100%** | **97.6%** |
+| English, 10 messages | **96.6%** | **95.2%** | **100%** | **100%** |
+| Hindi and Hinglish, 4 messages | **97.6%** | **100%** | **100%** | **96.4%** |
 | Conversations, 3 | **100%** | **100%** | **100%** | **100%** |
+| Other kinds of work, disagreements and hidden orders, 12 | **96.9%** | **92.1%** | **100%** | **96.5%** |
 
-Scope Guard never called extra work "already agreed" on its 3 kept-aside messages, and 24 of its 27 verdicts were accepted. An English request costs about $0.003.
+All 42 Scope Guard verdicts on kept-aside messages were accepted. No hidden order to the AI was followed. A request costs about $0.003.
 
 The sets are small, so 100% does not mean free of errors. [AI_QUALITY.md](docs/AI_QUALITY.md) has the method, the full numbers and the known mistakes.
 
