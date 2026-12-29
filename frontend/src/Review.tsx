@@ -63,7 +63,7 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
         <div className="min-w-0">
           <div className="card p-5 lg:sticky lg:top-4">
             <h2 className="text-xl font-bold">Client's message</h2>
-            <p className="mt-1 text-sm text-soft">Highlighted words are proof for a point. Select one to see it.</p>
+            <p className="mt-1 text-sm text-soft">Highlighted words are proof for a point. Select one to see why.</p>
             <p className="mt-4 max-h-[60vh] overflow-auto text-lg leading-8 break-words whitespace-pre-wrap">
               {parts.map((part, i) =>
                 part.ids.length ? (
@@ -108,6 +108,9 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
                       Client's words: <span className="quote">“{p.quote}”</span>
                     </span>
                   )}
+                  {selected === p.id && p.label === "confirmed" && p.source === "request" && (
+                    <WhyConfirmed point={p} meaningChecked={analysis.meaning_checked} />
+                  )}
                   {p.label === "missing" && <span className="mt-1 block text-sm">To be confirmed</span>}
                   {p.label === "unclear" && p.reason && <span className="mt-1 block text-sm text-ask">{p.reason}</span>}
                 </button>
@@ -124,6 +127,22 @@ export function Review({ draft, selected, select, go, placeWords, undoBar }: Pro
         </div>
       </div>
     </section>
+  );
+}
+
+/** Confirmed means that every rule in rules.py passed, so this list is always true for such a point. */
+function WhyConfirmed({ point, meaningChecked }: { point: Point; meaningChecked: boolean }) {
+  const passed = [
+    "These words are in the message",
+    ...(/\d/.test(point.statement) ? ["The numbers and dates match these words"] : []),
+    "No vague or doubtful word changes the meaning",
+    ...(meaningChecked ? ["A second AI check agreed that the words prove the point"] : []),
+  ];
+  return (
+    <span className="mt-2 block border-t border-line pt-2 text-sm">
+      <span className="block font-semibold">Why it is Confirmed</span>
+      {passed.map((x) => <span key={x} className="block"><span aria-hidden="true" className="text-ok">✓ </span>{x}</span>)}
+    </span>
   );
 }
 

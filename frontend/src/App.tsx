@@ -3,6 +3,7 @@ import * as api from "./api";
 import { Brief } from "./Brief";
 import { PrintedBrief } from "./download";
 import { type Draft, EMPTY, STEPS, type Step, accept, addedPoint, askAbout, load, mergeQuestions, save, stillOpen } from "./draft";
+import { EXAMPLE, exampleDraft, recordedOn } from "./example";
 import { Paste } from "./Paste";
 import { Questions } from "./Questions";
 import { Reply } from "./Reply";
@@ -22,12 +23,14 @@ export function App() {
   const [removed, setRemoved] = useState<Removed | null>(null);
   const [waking, setWaking] = useState(false);
   const [meaningChecked, setMeaningChecked] = useState(true);
+  // While the saved example is open, this holds the visitor's own draft, and nothing is saved or sent.
+  const [own, setOwn] = useState<Draft | null>(null);
   const main = useRef<HTMLElement>(null);
   // Answers that arrive after "Start again" must not bring the old draft back.
   const round = useRef(0);
 
   const update = useCallback((change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change })), []);
-  useEffect(() => save(draft), [draft]);
+  useEffect(() => { if (!own) save(draft); }, [draft, own]);
 
   useEffect(() => {
     // A free server sleeps when nobody visits, so wake it before it is needed.
@@ -58,18 +61,46 @@ export function App() {
     }
   }
 
+  function openExample() {
+    round.current += 1; // An answer that is still on its way belongs to the visitor's draft, not to the example.
+    setBusy(null);
+    setErrors({});
+    setSelected(null);
+    setRemoved(null);
+    setMeaningChecked(true);
+    setOwn(draft);
+    setDraft(exampleDraft());
+    say("Saved example opened");
+    window.scrollTo(0, 0);
+    main.current?.focus();
+  }
+
+  function closeExample() {
+    if (!own) return;
+    round.current += 1;
+    setBusy(null);
+    setErrors({});
+    setSelected(null);
+    setRemoved(null);
+    setDraft({ ...own, step: own.analysis ? own.step : "Paste" });
+    setOwn(null);
+    say("Saved example closed");
+    window.scrollTo(0, 0);
+    main.current?.focus();
+  }
+
   const analyze = () =>
-    run("analyze", () => api.analyze(draft.text), (analysis) => {
+    run("analyze", () => own ? Promise.resolve(EXAMPLE.analysis) : api.analyze(draft.text), (analysis) => {
       setErrors({});
       setSelected(null);
       const found = analysis.points.length > 0;
-      setDraft({ ...EMPTY, text: draft.text, message: draft.text, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
+      setDraft({ ...(own ? exampleDraft() : EMPTY), text: draft.text, message: draft.text, analysis, points: analysis.points, questions: analysis.questions, unused: analysis.unused ?? [], step: found ? "Review" : "Paste" });
       say(found ? "Review ready" : (analysis.notice ?? ""));
       if (found) { window.scrollTo(0, 0); main.current?.focus(); }
     });
 
   const builder = () =>
-    run("builder", () => api.builderTest(draft.message, draft.points), (result) => {
+    run("builder", () => own ? Promise.resolve(EXAMPLE.builder) : api.builderTest(draft.message, draft.points), (result) => {
       setDraft((d) => ({ ...d, builder: result, questions: stillOpen(mergeQuestions(result.questions, d), d.points) }));
       say("Builder Test ready");
     });
@@ -77,7 +108,7 @@ export function App() {
   const reply = () => {
     const shown = draft.showAll ? draft.questions : draft.questions.slice(0, 5);
     const asked = draft.sent.length ? draft.sent : shown;
-    return run("reply", () => api.readReply(draft.message, draft.points, asked, draft.reply), (r) => {
+    return run("reply", () => own ? Promise.resolve(EXAMPLE.reply) : api.readReply(draft.message, draft.points, asked, draft.reply), (r) => {
       update({ proposals: r.proposals, replyRejected: r.rejected });
       setMeaningChecked(r.meaning_checked);
       say(`${r.proposals.length} suggested changes`);
@@ -168,18 +199,26 @@ export function App() {
             ))}
           </ol>
         </nav>
-        <button className="btn-text" onClick={clear} disabled={!draft.text && !draft.analysis}>Clear draft</button>
+        {own ? <button className="btn-text" onClick={closeExample}>Close the example</button>
+          : <button className="btn-text" onClick={clear} disabled={!draft.text && !draft.analysis}>Clear draft</button>}
       </header>
 
       <main id="main" ref={main} tabIndex={-1} className="flex-1 py-8 outline-none">
-        {waking && <p role="status" className="card mb-6 p-3">Starting the server. This can take about one minute.</p>}
+        {own && (
+          <p role="note" className="mb-6 rounded-lg border border-ask bg-ask-bg p-3 text-ask">
+            <strong>Saved example, recorded on {recordedOn}. The AI is not running now.</strong>{" "}
+            The message is invented. Your own draft is safe and comes back when you close the example.
+          </p>
+        )}
+        {waking && !own && <p role="status" className="card mb-6 p-3">Starting the server. This can take about one minute.</p>}
         {step !== "Paste" && notice && <p className="mb-6 rounded-lg bg-ask-bg p-3 font-semibold text-ask">{notice}</p>}
         {step === "Paste" && (
           <>
-            <Paste text={draft.text} busy={busy === "analyze"} setText={(text) => update({ text })} submit={analyze} />
+            <Paste text={draft.text} busy={busy === "analyze"} setText={(text) => update({ text })} submit={analyze}
+              example={!!own} openExample={openExample} />
             <div className="mx-auto mt-6 max-w-3xl space-y-4">
               {busy === "analyze" && <Working steps={["Reading the message", "Checking every quote against the message", "Checking what is missing", "Still working"]} />}
-              {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={analyze} />}
+              {busy !== "analyze" && errors.analyze && <ErrorBox error={errors.analyze} retry={analyze} openExample={openExample} />}
               {!busy && !errors.analyze && !ready && notice && draft.text === draft.message && <p role="alert" className="card bg-ask-bg p-4 font-semibold text-ask">{notice}</p>}
             </div>
           </>
@@ -188,10 +227,10 @@ export function App() {
         {step === "Brief" && <Brief draft={draft} setPoints={setPoints} setTicked={(ticked) => update({ ticked })} say={say} remove={removePoint} undoBar={undoBar} />}
         {step === "Questions" && (
           <Questions draft={draft} busy={busy === "builder"} error={errors.builder ?? null} run={builder} go={go} say={say}
-            setShowAll={(showAll) => update({ showAll })} remove={removeQuestion} undoBar={undoBar} setSent={(sent) => update({ sent })} />
+            setShowAll={(showAll) => update({ showAll })} remove={removeQuestion} undoBar={undoBar} setSent={(sent) => { if (!own) update({ sent }); }} />
         )}
         {step === "Reply" && (
-          <Reply draft={draft} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}
+          <Reply draft={draft} example={!!own} busy={busy === "reply"} error={errors.reply ?? null} meaningChecked={meaningChecked} go={go}
             setReply={(text) => update({ reply: text })} submit={reply} decide={decide} />
         )}
       </main>

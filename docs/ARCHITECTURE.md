@@ -21,6 +21,7 @@ flowchart LR
 | `frontend/src/Paste.tsx`, `Review.tsx`, `Brief.tsx`, `Questions.tsx`, `Reply.tsx` | One screen each |
 | `frontend/src/Answer.tsx`, `link.ts` | The page that the client opens, and its link |
 | `frontend/src/download.tsx` | The printed brief and the Word file |
+| `frontend/src/example.ts`, `example.json` | The saved example, recorded by `scripts/record_example.py` |
 | `frontend/src/draft.ts` | Saves the draft in the browser |
 | `backend/clarify/main.py` | Routes, limits, security headers and error messages |
 | `backend/clarify/service.py` | The three jobs: analyse, Builder Test and read a reply |
@@ -45,6 +46,12 @@ A client's reply follows the same path. Each change must quote the reply, and th
 ## Answer link
 
 **Copy answer link** packs the shown questions into the part of the address after `#`. Browsers do not send that part to a server, so nothing is stored and the page works while the backend sleeps. `link.ts` checks the size and shape of every link, because anyone can write one, and `Answer.tsx` shows everything as plain text. The client's answers contain only numbers and answers. The draft remembers which questions were sent, so "2. Yes" always means the same question.
+
+## Saved example
+
+**See a finished example** opens one invented conversation that was recorded from the real AI. It is part of the website, so it makes no network calls and works while the backend sleeps or the AI is at its limit. The date is always shown. The visitor's own draft is kept, and comes back when the example is closed.
+
+Never edit `example.json` by hand. If the data shapes or rules change, `tests/backend/test_example.py` fails, and the example must be recorded again with a real key: `python scripts/record_example.py`.
 
 ## Model ladder
 

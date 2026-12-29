@@ -5,6 +5,7 @@ import { Badge, ErrorBox, Working } from "./ui";
 
 interface Props {
   draft: Draft;
+  example: boolean;
   busy: boolean;
   error: ApiError | null;
   meaningChecked: boolean;
@@ -14,7 +15,7 @@ interface Props {
   go: (s: Draft["step"]) => void;
 }
 
-export function Reply({ draft, busy, error, meaningChecked, setReply, submit, decide, go }: Props) {
+export function Reply({ draft, example, busy, error, meaningChecked, setReply, submit, decide, go }: Props) {
   const { reply, proposals } = draft;
   const over = reply.length > MAX;
   return (
@@ -28,7 +29,7 @@ export function Reply({ draft, busy, error, meaningChecked, setReply, submit, de
         </details>
       )}
       <label htmlFor="reply" className="mt-6 block font-semibold">Your client's reply</label>
-      <textarea id="reply" className="field mt-2 h-40 resize-y" value={reply} disabled={busy}
+      <textarea id="reply" className="field mt-2 h-40 resize-y" value={reply} disabled={busy} readOnly={example}
         onChange={(e) => setReply(e.target.value)} placeholder="For example: Budget is $900. My sister approves everything." />
       <p className={`mt-1 text-sm ${over ? "font-semibold text-gap" : "text-soft"}`}>
         {reply.length.toLocaleString()} of {MAX.toLocaleString()} characters

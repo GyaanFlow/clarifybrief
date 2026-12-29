@@ -26,6 +26,8 @@ The main rule: **the AI may suggest, but only our code can mark a point Confirme
 - **Easy-to-answer questions.** At most five show first, in plain words, with options such as "Not decided yet".
 - **Reply Loop.** Each change from the client's reply must quote that reply and pass the same checks. A contradiction is shown, never decided for you.
 
+Want to look around first? **See a finished example** on the first screen opens a real, dated recording that needs no AI. [docs/DEMO.md](docs/DEMO.md) is a five-minute tour.
+
 ## How a label is decided
 
 Code in [`backend/clarify/rules.py`](backend/clarify/rules.py) checks every suggestion:
