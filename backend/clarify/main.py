@@ -123,7 +123,7 @@ def create_app(settings: Settings | None = None, claude: Claude | None = None) -
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "ai_ready": claude.ready}
+        return {"status": "ok", "ai_ready": claude.ready, "version": settings.commit[:7] or "local"}
 
     @app.post("/analyze")
     async def analyze(body: AnalyzeRequest, request: Request) -> AnalyzeResponse:

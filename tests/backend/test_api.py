@@ -177,3 +177,21 @@ def test_other_websites_are_blocked(app):
     other = client.get("/health", headers={"Origin": "https://other.example"})
     assert ours.headers["access-control-allow-origin"] == "https://ours.example"
     assert "access-control-allow-origin" not in other.headers
+
+
+def test_each_visitor_has_their_own_limit_behind_a_proxy(app):
+    client = app(FakeAnthropic(extract=GOOD), requests_per_10_minutes=1, client_ip_header="X-Real-IP")
+
+    def visit(address):
+        return client.post("/analyze", json={"message": BAKERY}, headers={"X-Real-IP": address}).status_code
+
+    assert [visit("203.0.113.1"), visit("203.0.113.1"), visit("203.0.113.2")] == [200, 429, 200]
+
+
+@pytest.mark.parametrize("name", ["RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA"])
+def test_health_shows_which_commit_is_running(app, monkeypatch, name):
+    for host in ("RENDER_GIT_COMMIT", "RAILWAY_GIT_COMMIT_SHA"):
+        monkeypatch.delenv(host, raising=False)
+    assert app().get("/health").json()["version"] == "local"
+    monkeypatch.setenv(name, "0123456789abcdef")
+    assert app().get("/health").json()["version"] == "0123456"
