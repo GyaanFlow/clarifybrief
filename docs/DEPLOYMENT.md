@@ -2,7 +2,7 @@
 
 [← All documents](README.md)
 
-Choose **one** host. Always deploy `main`.
+Choose **one** host. Always deploy `main`. The app now runs on Railway: [open the live app](../README.md#-open-the-live-app).
 
 | | [Railway](#-railway) | [Render](#-render) |
 | --- | --- | --- |
@@ -63,8 +63,10 @@ If the website works but every AI check fails, look at the account: a trial acco
 Both setups stay in the repo, and no data needs to move, because nothing is stored on the server.
 
 1. Deploy on Render with the steps above, and do the checks below on the new address.
-2. Replace the link everywhere you shared it. Answer links that were already sent still point to the old address, and drafts stay in the browser under the old address.
-3. Delete the Railway service.
+2. In `README.md`, change the address in the last line, which starts with `[live]:`. Every link in this repository leads there, so no other file needs it.
+3. If you set a website under **About** on the GitHub page, change it too.
+4. Replace the link everywhere else you shared it. Answer links that were already sent still point to the old address, and drafts stay in the browser under the old address.
+5. When the new address works for everyone, delete the Railway service.
 
 ## 🔎 Check it after every deployment
 

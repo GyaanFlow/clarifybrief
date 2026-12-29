@@ -2,7 +2,7 @@
 
 [← All documents](README.md)
 
-About five minutes. Open the website once before you start, because a free server needs about a minute to wake up.
+About five minutes. Open [the live app](../README.md#-open-the-live-app) once before you start and check that it answers. A free Render server needs about a minute to wake up.
 
 | Step | Do this | Say this |
 | --- | --- | --- |

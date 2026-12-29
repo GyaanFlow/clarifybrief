@@ -2,7 +2,7 @@
 
 [← Back to the project](../README.md)
 
-**New here?** Read [Architecture](ARCHITECTURE.md) first, then [Development](DEVELOPMENT.md).
+**New here?** Try [the live app](../README.md#-open-the-live-app), then read [Architecture](ARCHITECTURE.md) first, then [Development](DEVELOPMENT.md).
 
 | | Document | Read it to |
 | :---: | --- | --- |

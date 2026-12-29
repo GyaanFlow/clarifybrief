@@ -11,9 +11,13 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5b564a?style=for-the-badge&labelColor=1d1b16" alt="MIT license"></a>
 </p>
 
-<!-- LIVE LINK: after deploying, put the real address below and move these lines out of this comment.
-<h3 align="center"><a href="https://YOUR-ADDRESS">🚀 Open the live website</a></h3>
--->
+<div align="center">
+
+### [🚀 Open the live app][live]
+
+No sign-in. Select **See a finished example** for a tour that needs no AI.
+
+</div>
 
 <p align="center">
   <a href="#-see-it-work">See it work</a> ·
@@ -61,7 +65,7 @@ Clients often send requests like this. The freelancer has to guess the rest, and
   </tr>
 </table>
 
-These are real screens. The conversation is the app's saved example: an invented client, with answers recorded from the real AI. Select **See a finished example** on the first screen to open it yourself, without an API key. [The demo script](docs/DEMO.md) is a five-minute tour.
+These are real screens. The conversation is the app's saved example: an invented client, with answers recorded from the real AI. Select **See a finished example** on the first screen of [the live app][live] to open it yourself. [The demo script](docs/DEMO.md) is a five-minute tour.
 
 ---
 
@@ -291,3 +295,6 @@ For live reload and common problems, see [Development](docs/DEVELOPMENT.md). To 
   Made for the <strong>CodeOfDuty Hackathon</strong> · <a href="LICENSE">MIT License</a><br>
   <sub>Called BriefReady in its earlier planning documents.</sub>
 </p>
+
+<!-- LIVE ADDRESS: when the app moves to another host, change only this line. Every link to the live app uses it. -->
+[live]: https://clarifybrief-production.up.railway.app/
